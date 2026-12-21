@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oracle Exadata Eğitimi</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500..700&family=Inter:wght@400;600&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ECEAE3;color:#14213D;font:17px/1.55 Inter,Arial,sans-serif}
+header{background:#14213D;color:#F7F6F2;padding:56px max(5vw,20px) 48px}
+header p.k{margin:0 0 10px;font:700 13px/1 'Space Grotesk',Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#E09A00}
+h1{margin:0;font:700 clamp(32px,5vw,52px)/1.1 'Space Grotesk',Arial,sans-serif}
+header p.l{margin:14px 0 0;max-width:680px;color:#C9D3E3}
+main{max-width:1100px;margin:0 auto;padding:40px max(5vw,20px) 64px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+a.card{display:flex;flex-direction:column;gap:10px;padding:26px 26px 22px;border-radius:18px;background:#FFFEFB;border:1px solid #E4E1D8;color:#14213D;text-decoration:none;transition:transform .15s,box-shadow .15s,border-color .15s}
+a.card:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,0,0,.12);border-color:#E09A00}
+a.card:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
+.tag{align-self:flex-start;font:700 12px/1 'Space Grotesk',Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:6px 10px;border-radius:999px;background:#F4F2EC;border:1px solid #E4E1D8;color:#4A5568}
+h2{margin:0;font:700 23px/1.2 'Space Grotesk',Arial,sans-serif}
+a.card p{margin:0;color:#4A5568;font-size:15.5px}
+.go{margin-top:auto;padding-top:6px;font-weight:600;font-size:15px;color:#B06F00}
+footer{max-width:1100px;margin:0 auto;padding:0 max(5vw,20px) 40px;font-size:14px;color:#4A5568}
+footer a{color:#4A5568}
+</style></head><body>
+<header><p class="k">Oracle Exadata Eğitimi</p><h1>Exadata eğitim dökümanları</h1>
+<p class="l">Exadata'nın donanım nesilleri, System Software sürümleri ve yazılım mimarisinin nasıl çalıştığı.</p></header>
+<main>
+<a class="card" href="software-architecture-flow.html"><span class="tag">İnteraktif akış · 10 adım</span><h2>Exadata Software Architecture</h2>
+<p>Bir SQL sorgusunun DB server'dan cell'e gidip dönüşü: LIBCELL, iDB, RoCE, CELLSRV, IORM ve Smart Scan. Ardından RAC, diskmon/DSKM ve MS/RS ile yönetim. Tıkladıkça ilerler.</p><span class="go">Akışı aç →</span></a>
+<a class="card" href="Oracle%20Exadata%20donan%C4%B1m%20ve%20yaz%C4%B1l%C4%B1m%20s%C3%BCr%C3%BCmleri.pdf"><span class="tag">Sunum · PDF · 24 slayt</span><h2>Donanım ve yazılım sürümleri</h2>
+<p>V1'den X11M'e 13 donanım nesli, 11.2'den 26.2'ye Exadata System Software sürümleri ve her sürümde gelen özellikler, uyumluluk tablosu.</p><span class="go">PDF'i aç →</span></a>
+</main>
+<footer>Kaynak: <a href="https://github.com/burakuysal8/exadata">github.com/burakuysal8/exadata</a></footer>
+</body></html>
