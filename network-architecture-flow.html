@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exadata Network Architecture: adım adım</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#ECEAE3;color:#14213D;font:16px/1.55 Inter,Arial,sans-serif}
+header.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:12px;padding:0 max(2vw,10px);background:#14213D;color:#F7F6F2}
+header.top b{font:700 17px Space Grotesk,Arial,sans-serif;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top span{font-size:13px;color:#C9D3E3;white-space:nowrap}
+#net{display:grid;place-items:center;min-height:calc(100vh - 56px)}
+.stage{position:relative;width:min(100vw,calc((100vh - 56px) * 1860 / 1260));background:#F7F6F2;cursor:pointer;user-select:none}
+.stage svg{display:block;width:100%;height:auto}
+.nav{position:absolute;right:3.6%;bottom:3.2%;display:flex;align-items:center;gap:8px;padding:8px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25)}
+.nav button{width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:#F7F6F2;font:700 22px/1 Space Grotesk,Arial,sans-serif;cursor:pointer;display:grid;place-items:center}
+.nav button:hover:not(:disabled){background:rgba(255,255,255,.14)}
+.nav button:disabled{opacity:.3;cursor:default}
+.nav button:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
+.nav .count{min-width:36px;color:#F7F6F2;font:600 13px Inter,Arial,sans-serif;text-align:center}
+@media(max-width:640px){header.top span{display:none}}
+</style></head><body>
+<header class="top"><b>Exadata Network Architecture</b><span>Tıkla veya → : sonraki adım · Shift+tık veya ← : önceki</span></header>
+<section id="net"><div class="stage" id="net-stage" title="Tıkla: sonraki adım · Shift+tık: önceki"><div id="net-art"></div>
+<div class="nav" id="net-nav"><button id="net-prev" aria-label="Önceki adım">‹</button><div class="count" id="net-count">0/8</div><button id="net-next" aria-label="Sonraki adım">›</button></div></div>
+</section>
+<script>
+(function(){
+/* Exadata network architecture: click-through flow over client, management and RDMA (RoCE) networks */
+const W=1860,H=1260,NAVY='#14213D',GOLD='#E09A00',MUT='#4A5568',PAPER='#F7F6F2';
+const CL='#1F8FD6',BK='#7FB7E0',MG='#7B4FA0',RC='#5E9B2E',FT='Space Grotesk, Arial, sans-serif',FB='Inter, Arial, sans-serif';
+const G={},P={};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function t(x,y,s,o){o=o||{};return '<text x="'+x+'" y="'+y+'" font-family="'+(o.f||FT)+'" font-size="'+(o.z||20)+'" font-weight="'+(o.w||700)+'" fill="'+(o.c||NAVY)+'" text-anchor="'+(o.a||'middle')+'">'+esc(s)+'</text>'}
+function bx(id,x,y,w,h,o){o=o||{};G[id]=[x,y,w,h];return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(o.rx||10)+'" fill="'+(o.fill||'#FFFFFF')+'" stroke="'+(o.st||NAVY)+'" stroke-width="'+(o.sw||2)+'"/>'}
+const D=p=>'M'+p.map(q=>q.join(' ')).join(' L');
+/* network styles */
+const NS={cl:[CL,5,'16 9'],bk:[BK,3.5,'12 8'],mg:[MG,2.5,'9 6'],rc:[RC,3.5,'3 7']};
+function ln(id,k,pts){P[id]=pts;const n=NS[k];return '<path d="'+D(pts)+'" fill="none" stroke="'+n[0]+'" stroke-width="'+n[1]+'" stroke-dasharray="'+n[2]+'" stroke-linecap="round"/>'}
+function port(id,x,y,lab,ly,c){G[id]=[x-34,Math.min(y,ly)-22,68,Math.abs(ly-y)+30];return '<rect x="'+(x-9)+'" y="'+(y-7)+'" width="18" height="14" rx="3" fill="'+c+'"/>'+(ly===456?t(x+10,ly,lab,{f:FB,z:17,w:600,c:NAVY,a:'start'}):t(x,ly,lab,{f:FB,z:17,w:600,c:NAVY}))}
+function sw(id,x,y,w,c,dark){G[id]=[x,y,w,62];let s='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="62" rx="8" fill="'+c+'"/><rect x="'+(x+12)+'" y="'+(y+10)+'" width="34" height="9" rx="2" fill="'+dark+'"/>';
+  for(let i=0;i<Math.floor((w-40)/26);i++)s+='<rect x="'+(x+22+i*26)+'" y="'+(y+32)+'" width="16" height="14" rx="3" fill="'+dark+'"/>';return s}
+function pdu(id,x,y,lab){G[id]=[x,y,200,62];let s='<rect x="'+x+'" y="'+y+'" width="200" height="62" rx="8" fill="#6FA3D8"/><circle cx="'+(x+32)+'" cy="'+(y+31)+'" r="16" fill="#1D5C99"/><path d="M'+(x+32)+' '+(y+21)+' L'+(x+32)+' '+(y+31)+'" stroke="#FFF" stroke-width="3" stroke-linecap="round"/>';
+  for(let i=0;i<4;i++)s+='<rect x="'+(x+62+i*32)+'" y="'+(y+18)+'" width="20" height="26" rx="5" fill="#1D5C99"/>';return s+t(x+100,y+92,lab,{f:FB,z:19,w:600})}
+function base(){
+  let s='<rect width="'+W+'" height="'+H+'" fill="'+PAPER+'"/>';
+  s+=t(40,56,'Exadata Network Architecture',{z:34,a:'start'})+t(40,86,'Client, management ve RDMA Network Fabric: hangi port, hangi trafik',{f:FB,z:18,w:400,c:MUT,a:'start'});
+  /* data center networks */
+  s+=ln('dcCl','cl',[[40,150],[1820,150]])+t(1820,138,'Client network · data center',{f:FB,z:16,w:600,c:CL,a:'end'});
+  s+=ln('dcMg','mg',[[40,190],[1820,190]])+t(1820,212,'Management network · data center',{f:FB,z:16,w:600,c:MG,a:'end'});
+  s+=ln('dcBk','bk',[[40,232],[700,232]])+t(40,254,'Backup / Data Guard network (opsiyonel)',{f:FB,z:15,w:600,c:'#3A7FB5',a:'start'});
+  G.dcCl=[40,140,1780,20];G.dcMg=[40,180,1780,20];
+  /* Ethernet switch + PDUs */
+  s+=sw('eth',760,270,440,'#8FB4E3','#2D5F9E')+t(744,298,'Ethernet Switch',{f:FB,z:19,w:600,a:'end'})+t(744,322,'(management)',{f:FB,z:16,w:400,c:MUT,a:'end'});
+  s+=pdu('pduA',1300,270,'PDU A')+pdu('pduB',1560,270,'PDU B');
+  s+=ln('ethUp','mg',[[980,190],[980,270]])+ln('pduAUp','mg',[[1400,190],[1400,270]])+ln('pduBUp','mg',[[1660,190],[1660,270]]);
+  /* management cabling from Ethernet switch */
+  s+=ln('mDbNet0','mg',[[880,332],[880,385],[520,385],[520,462]]);
+  s+=ln('mDbIlom','mg',[[910,332],[910,410],[620,410],[620,462]]);
+  s+=ln('mStIlom','mg',[[1090,332],[1090,410],[1320,410],[1320,462]]);
+  s+=ln('mStNet0','mg',[[1120,332],[1120,385],[1440,385],[1440,462]]);
+  s+=ln('mSwA','mg',[[990,332],[990,800]]);
+  s+=ln('mSwB','mg',[[1030,332],[1030,372],[1190,372],[1190,930]]);
+  /* client + backup cabling */
+  s+=ln('cNet2','cl',[[340,150],[340,426]])+ln('cNet1','cl',[[372,150],[372,426]]);
+  s+='<path d="M310 452 L310 432 L400 432 L400 452" fill="none" stroke="'+CL+'" stroke-width="3"/>'+t(412,426,'BONDETH0',{f:FB,z:15,w:700,c:CL,a:'start'});
+  s+=ln('bNet3','bk',[[220,232],[220,440]])+ln('bNet4','bk',[[130,232],[130,440]]);
+  /* DB server */
+  s+=bx('db',80,476,680,244,{rx:12})+t(420,518,'Exadata Database Server');
+  [0,1,2].forEach(k=>{s+='<rect x="'+(330)+'" y="'+(548+k*44)+'" width="140" height="34" rx="7" fill="#7FAEE0"/><rect x="'+(344)+'" y="'+(560+k*44)+'" width="60" height="9" rx="3" fill="#FFFFFF"/>'});
+  s+='<rect x="460" y="560" width="64" height="118" rx="7" fill="#1D5C99"/>'+[0,1,2,3].map(k=>'<rect x="472" y="'+(576+k*16)+'" width="40" height="7" rx="2" fill="#FFFFFF"/>').join('');
+  s+=port('pNet4',130,476,'NET4',462,BK)+port('pNet3',220,476,'NET3',462,BK)+port('pNet2',310,476,'NET2',470,CL)+port('pNet1',400,476,'NET1',470,CL)+port('pDbNet0',520,476,'NET0',456,MG)+port('pDbIlom',620,476,'ILOM',456,MG);
+  s+=port('pDbRe0',520,720,'RE0',752,RC)+port('pDbRe1',640,720,'RE1',752,RC);
+  /* storage server */
+  s+=bx('st',1220,476,480,244,{rx:12})+t(1460,518,'Exadata Storage Server');
+  [0,1,2].forEach(k=>{s+='<rect x="1390" y="'+(548+k*40)+'" width="140" height="32" rx="6" fill="#8D7CC2"/><rect x="1404" y="'+(560+k*40)+'" width="64" height="8" rx="3" fill="#FFFFFF"/><circle cx="1500" cy="'+(564+k*40)+'" r="4" fill="#FFFFFF"/><circle cx="1512" cy="'+(564+k*40)+'" r="4" fill="#FFFFFF"/>'});
+  s+='<rect x="1455" y="668" width="10" height="20" fill="#3E2E7A"/><rect x="1395" y="686" width="130" height="8" rx="3" fill="#3E2E7A"/>';
+  s+=port('pStIlom',1320,476,'ILOM',456,MG)+port('pStNet0',1440,476,'NET0',456,MG);
+  s+=port('pStRe1',1320,720,'RE1',752,RC)+port('pStRe0',1440,720,'RE0',752,RC);
+  /* RDMA switches */
+  s+=sw('swA',830,800,220,'#A7CC5C','#4E7F1E')+t(940,890,'RDMA Network Fabric Switch A',{f:FB,z:17,w:600});
+  s+=sw('swB',1080,930,220,'#A7CC5C','#4E7F1E')+t(1190,1020,'RDMA Network Fabric Switch B',{f:FB,z:17,w:600});
+  s+=ln('rDbRe1','rc',[[640,766],[640,830],[830,830]]);
+  s+=ln('rDbRe0','rc',[[520,766],[520,962],[1080,962]]);
+  s+=ln('rStRe1','rc',[[1320,766],[1320,830],[1050,830]]);
+  s+=ln('rStRe0','rc',[[1440,766],[1440,962],[1300,962]]);
+  /* legend */
+  s+='<rect x="40" y="806" width="420" height="250" rx="14" fill="#FFFFFF" stroke="#E4E1D8" stroke-width="1.5"/>'+t(64,844,'Key',{z:22,a:'start'});
+  [['cl','Client network'],['bk','Backup / DR network (opsiyonel)'],['mg','Management network'],['rc','RDMA Network Fabric (RoCE)']].forEach((r,k)=>{const y=880+k*38,n=NS[r[0]];
+    s+='<path d="M64 '+y+' L144 '+y+'" stroke="'+n[0]+'" stroke-width="'+n[1]+'" stroke-dasharray="'+n[2]+'" stroke-linecap="round"/>'+t(160,y+6,r[1],{f:FB,z:17,w:400,a:'start'})});
+  s+=t(64,1036,'BONDETH0 bakır veya optik olabilir',{f:FB,z:15,w:400,c:MUT,a:'start'});
+  return s;
+}
+const BASE=base();
+const ST=[
+ {t:'Exadata network\'lerine genel bakış',l:['Her Exadata server\'ı üç ayrı network\'e bağlıdır: client, management ve RDMA Network Fabric (RoCE).','Tıkladıkça her network\'ün hangi port\'ları kullandığını ve hangi trafiği taşıdığını izleyin.'],hl:['db','st','eth','swA','swB']},
+ {t:'Client network: BONDETH0',l:['Uygulamalar database\'e client network\'ten bağlanır: SCAN listener\'lar, VIP\'ler ve service\'ler bu network\'tedir.','Yalnızca DB server\'larda vardır. NET1 ve NET2 BONDETH0 olarak bond\'lanır (varsayılan active-backup).'],hl:['pNet1','pNet2','dcCl'],gp:['cNet1','cNet2'],lab:['SQL*Net',[356,300]]},
+ {t:'Ek network\'ler: NET3 ve NET4',l:['Opsiyonel port\'lar backup, Data Guard redo transport ya da ayrı bir uygulama ağı için kullanılır (ör. BONDETH1).','Bu trafiği client network\'ten ayırmak, büyük backup\'ların uygulama bağlantılarını yavaşlatmasını önler.'],hl:['pNet3','pNet4'],gp:['bNet3','bNet4'],lab:['backup · redo',[176,300]]},
+ {t:'Management network: NET0',l:['NET0, DB ve storage server\'ın yönetim port\'udur: SSH, dbmcli / cellcli, dcli ve Enterprise Manager agent trafiği.','Rack\'teki Ethernet switch\'e bağlanır, oradan data center\'ın management network\'üne çıkar.'],hl:['pDbNet0','pStNet0','eth'],gp:['mDbNet0','mStNet0','ethUp'],lab:['SSH · dbmcli · cellcli',[700,385]]},
+ {t:'ILOM: out-of-band yönetim',l:['ILOM (Integrated Lights Out Manager) server\'ın kendi service processor\'üdür; OS kapalıyken bile erişilir.','Remote console, power on/off, firmware ve hardware sensor\'ları buradan yönetilir. ILOM da Ethernet switch\'e bağlanır.'],hl:['pDbIlom','pStIlom','eth'],gp:['mDbIlom','mStIlom'],lab:['remote console · power',[1205,410]]},
+ {t:'RDMA Network Fabric: RE0 ve RE1',l:['Her server iki RoCE port\'uyla (100 Gb/s) iki ayrı RDMA switch\'e bağlanır; iDB ve Smart Scan trafiği bu fabric\'ten geçer.','Fabric rack\'e özeldir, data center\'a route edilmez. X8M ve sonrası RoCE, öncesi InfiniBand kullanır.'],hl:['pDbRe0','pDbRe1','pStRe0','pStRe1','swA','swB'],gp:['rDbRe1','rStRe1','rDbRe0','rStRe0'],lab:['iDB · RDMA',[740,830]]},
+ {t:'Yedeklilik ve RAC interconnect',l:['Bir RDMA switch ya da port giderse trafik diğer yoldan devam eder; iki port aktif-aktif çalışır.','RAC instance\'ları arasındaki Cache Fusion trafiği de aynı fabric\'i kullanır; ayrı bir interconnect gerekmez.'],hl:['swB','pDbRe0','pStRe0'],gp:['rDbRe0','rStRe0'],fail:'swA',lab:['trafik Switch B\'den devam eder',[800,962]]},
+ {t:'Switch ve PDU yönetimi',l:['RDMA switch\'lerin yönetim port\'ları da Ethernet switch\'e bağlanır; PDU A ve PDU B management network\'ten izlenir.','İki PDU rack\'e yedekli güç verir: her server\'ın iki power supply\'ı farklı PDU\'ya takılıdır.'],hl:['swA','swB','pduA','pduB','eth'],gp:['mSwA','mSwB','pduAUp','pduBUp']},
+ {t:'Özet',l:['Client: BONDETH0 (+ NET3 / NET4) · Management: NET0 + ILOM · RDMA Network Fabric: RE0 + RE1 (RoCE).','Data center\'a yalnızca client ve management network\'leri bağlanır; RDMA fabric rack\'in içinde, private kalır.'],hl:['dcCl','dcMg','swA','swB']}
+];
+function pill(lab,lp){const w=lab.length*9.4+28;return '<rect x="'+(lp[0]-w/2)+'" y="'+(lp[1]-16)+'" width="'+w+'" height="30" rx="15" fill="'+GOLD+'"/>'+t(lp[0],lp[1]+5,lab,{f:FB,z:15,w:700})}
+function svg(i){const st=ST[i];
+  let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Adım '+i+': '+esc(st.t)+'"><defs><marker id="ng" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="'+GOLD+'"/></marker></defs>'+BASE;
+  (st.hl||[]).forEach(id=>{const g=G[id];s+='<rect x="'+(g[0]-5)+'" y="'+(g[1]-5)+'" width="'+(g[2]+10)+'" height="'+(g[3]+10)+'" rx="12" fill="#FFF1C9" fill-opacity="0.45" stroke="'+GOLD+'" stroke-width="4" style="mix-blend-mode:multiply"/>'});
+  (st.gp||[]).forEach(id=>{const d=D(P[id]);s+='<path d="'+d+'" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/><path d="'+d+'" fill="none" stroke="'+GOLD+'" stroke-width="5" stroke-dasharray="14 9" stroke-linecap="round" stroke-linejoin="round"/>'});
+  if(st.fail){const g=G[st.fail];s+='<rect x="'+(g[0]-5)+'" y="'+(g[1]-5)+'" width="'+(g[2]+10)+'" height="'+(g[3]+10)+'" rx="12" fill="#FFFFFF" fill-opacity="0.6" stroke="#C0392B" stroke-width="4"/><path d="M'+(g[0]+g[2]/2-26)+' '+(g[1]+5)+' L'+(g[0]+g[2]/2+26)+' '+(g[1]+57)+' M'+(g[0]+g[2]/2+26)+' '+(g[1]+5)+' L'+(g[0]+g[2]/2-26)+' '+(g[1]+57)+'" stroke="#C0392B" stroke-width="8" stroke-linecap="round"/>'}
+  if(st.lab)s+=pill(st.lab[0],st.lab[1]);
+  s+='<rect x="0" y="1086" width="'+W+'" height="'+(H-1086)+'" fill="'+NAVY+'"/><rect x="72" y="1124" width="92" height="92" rx="46" fill="'+GOLD+'"/>'+t(118,1186,String(i),{z:44});
+  s+=t(196,1140,st.t,{z:30,c:'#FFFFFF',a:'start'})+t(196,1182,st.l[0],{f:FB,z:20,w:400,c:'#C9D3E3',a:'start'})+t(196,1214,st.l[1],{f:FB,z:20,w:400,c:'#C9D3E3',a:'start'});
+  return s+'</svg>'}
+const stage=document.getElementById('net-stage'),art=document.getElementById('net-art'),count=document.getElementById('net-count'),prev=document.getElementById('net-prev'),next=document.getElementById('net-next');
+let cur=0;const N=ST.length;
+function show(i){cur=Math.max(0,Math.min(N-1,i));art.innerHTML=svg(cur);count.textContent=cur+'/'+(N-1);prev.disabled=cur===0;next.disabled=cur===N-1;
+  if(location.hash!=='#net-'+cur)history.replaceState(null,'','#net-'+cur)}
+prev.onclick=e=>{e.stopPropagation();show(cur-1)};next.onclick=e=>{e.stopPropagation();show(cur+1)};document.getElementById('net-nav').onclick=e=>e.stopPropagation();
+stage.onclick=e=>show(e.shiftKey?cur-1:cur+1);
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();show(cur+1)}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();show(cur-1)}
+  else if(e.key==='Home')show(0);else if(e.key==='End')show(N-1)});
+function route(){const m=/^#net-(\d+)$/.exec(location.hash);show(m?+m[1]:cur)}
+window.addEventListener('hashchange',route);route();
+})();
+</script>
+</body></html>
