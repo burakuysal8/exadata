@@ -4,4 +4,4 @@ Oracle Exadata Eğitimi için dökümanlar
 
 ## İçerik
 - `Oracle Exadata donanım ve yazılım sürümleri.pdf`: V1'den X11M'e donanım nesilleri ve 11.2'den 26.2'ye Exadata System Software sürümleri.
-- `software-architecture-flow.html`: Exadata yazılım mimarisinin tıkladıkça ilerleyen akışı. Bir SQL sorgusunun DB server'dan (LIBCELL, iDB, RoCE) cell'e (CELLSRV, IORM, Smart Scan) gidip dönüşü; ardından RAC, diskmon/DSKM ve MS/RS/CLI ile yönetim. Dosyayı tarayıcıda açmak yeterli; her adımın linki var (`#exa-0` … `#exa-9`).
+- `software-architecture-flow.html`: Exadata yazılım mimarisinin tıkladıkça ilerleyen akışı. Bir SQL sorgusunun DB server'dan (LIBCELL, iDB, RoCE) cell'e (CELLSRV, IORM, Smart Scan) gidip dönüşü; ardından RAC, diskmon/DSKM ve MS/RS/CLI ile yönetim. Canlı: https://burakuysal8.github.io/exadata/software-architecture-flow.html ; her adımın linki var (`#exa-0` … `#exa-9`).
