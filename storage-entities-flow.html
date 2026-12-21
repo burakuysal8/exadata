@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exadata disk katmanları: adım adım</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#ECEAE3;color:#14213D;font:16px/1.55 Inter,Arial,sans-serif}
+header.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:12px;padding:0 max(2vw,10px);background:#14213D;color:#F7F6F2}
+header.top b{font:700 17px Space Grotesk,Arial,sans-serif;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top span{font-size:13px;color:#C9D3E3;white-space:nowrap}
+#disk{display:grid;place-items:center;min-height:calc(100vh - 56px)}
+.stage{position:relative;width:min(100vw,calc((100vh - 56px) * 1860 / 1260));background:#F7F6F2;cursor:pointer;user-select:text}
+.stage svg{display:block;width:100%;height:auto}
+.nav{position:absolute;right:3.6%;bottom:3.2%;display:flex;align-items:center;gap:8px;padding:8px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25)}
+.nav button{width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:#F7F6F2;font:700 22px/1 Space Grotesk,Arial,sans-serif;cursor:pointer;display:grid;place-items:center}
+.nav button:hover:not(:disabled){background:rgba(255,255,255,.14)}
+.nav button:disabled{opacity:.3;cursor:default}
+.nav button:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
+.nav .count{min-width:36px;color:#F7F6F2;font:600 13px Inter,Arial,sans-serif;text-align:center}
+@media(max-width:640px){header.top span{display:none}}
+</style></head><body>
+<header class="top"><b>Exadata Storage: physical disk → ASM disk</b><span>Tıkla veya → : sonraki adım · Shift+tık veya ← : önceki</span></header>
+<section id="disk"><div class="stage" id="disk-stage" title="Tıkla: sonraki adım · Shift+tık: önceki"><div id="disk-art"></div>
+<div class="nav" id="disk-nav"><button id="disk-prev" aria-label="Önceki adım">‹</button><div class="count" id="disk-count">0/9</div><button id="disk-next" aria-label="Sonraki adım">›</button></div></div>
+</section>
+<script>
+(function(){
+/* Exadata HC storage entities: PHYSICALDISK -> LUN -> CELLDISK -> GRIDDISK -> ASM disk, with commands per step */
+const W=1860,H=1260,NAVY='#14213D',GOLD='#E09A00',MUT='#4A5568',PAPER='#F7F6F2';
+const FT='Space Grotesk, Arial, sans-serif',FB='Inter, Arial, sans-serif',FM='JetBrains Mono, Consolas, monospace';
+const C={pd:'#CFF5F8',lun:'#DCE3E6',cd:'#F9CB62',gd:'#9CCBFA',hot:'#C9452F',asm:'#F28B82'};
+const G={};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function t(x,y,s,o){o=o||{};return '<text x="'+x+'" y="'+y+'" font-family="'+(o.f||FT)+'" font-size="'+(o.z||20)+'" font-weight="'+(o.w||700)+'" fill="'+(o.c||NAVY)+'" text-anchor="'+(o.a||'middle')+'"'+(o.st?' font-style="italic"':'')+' xml:space="preserve">'+esc(s)+'</text>'}
+function reg(id,x,y,w,h){G[id]=[x,y,w,h]}
+function cylP(x,y,w,h,fill,top){const rx=w/2,ry=w*0.11;return '<path d="M'+x+' '+(y+ry)+' L'+x+' '+(y+h-ry)+' A'+rx+' '+ry+' 0 0 0 '+(x+w)+' '+(y+h-ry)+' L'+(x+w)+' '+(y+ry)+'" fill="'+fill+'" stroke="#2B2B2B" stroke-width="2.2"/>'+(top?'<ellipse cx="'+(x+rx)+'" cy="'+(y+ry)+'" rx="'+rx+'" ry="'+ry+'" fill="'+top+'" stroke="#2B2B2B" stroke-width="2.2"/>':'')}
+function arrow(x1,y1,x2,y2){return '<path d="M'+x1+' '+y1+' L'+x2+' '+y2+'" stroke="#2B2B2B" stroke-width="2.5" marker-end="url(#da)"/>'}
+function base(){
+  let s='<rect width="'+W+'" height="'+H+'" fill="'+PAPER+'"/>';
+  s+=t(40,52,'High Capacity Storage Server: disk katmanları',{z:32,a:'start'})+t(40,82,'Bir physical disk nasıl ASM disk olur: PHYSICALDISK → LUN → CELLDISK → GRIDDISK → ASM disk',{f:FB,z:17,w:400,c:MUT,a:'start'});
+  /* entity chain */
+  const ch=[['cPd','PHYSICALDISK',C.pd,40,200],['cLun','LUN',C.lun,268,120],['cCd','CELLDISK',C.cd,416,160],['cGd','GRIDDISK',C.gd,604,160],['cAsm','ASM disk',C.asm,792,160]];
+  ch.forEach((c,i)=>{reg(c[0],c[3],104,c[4],46);s+='<rect x="'+c[3]+'" y="104" width="'+c[4]+'" height="46" fill="'+c[2]+'" stroke="#2B2B2B" stroke-width="2"/>'+t(c[3]+c[4]/2,134,c[1],{f:FB,z:17,w:600});
+    if(i<4){const nx=ch[i+1][3];s+='<line x1="'+(c[3]+c[4])+'" y1="127" x2="'+nx+'" y2="127" stroke="#2B2B2B" stroke-width="2.5"/>'}});
+  s+='<path d="M'+(604-20)+' 127 L604 112 M'+(604-20)+' 127 L604 142" stroke="#2B2B2B" stroke-width="2.5" fill="none"/>';
+  s+=t(974,124,'1 cell disk →',{f:FB,z:14,w:600,c:MUT,a:'start'})+t(974,144,'N grid disk',{f:FB,z:14,w:600,c:MUT,a:'start'});
+  /* cell box */
+  reg('cell',40,170,830,540);s+='<rect x="40" y="170" width="830" height="540" rx="6" fill="#D5EADF" stroke="#2B2B2B" stroke-width="2.5"/>'+t(60,204,'Exadata Cell · cel01',{f:FB,z:20,w:600,a:'start'})+t(850,204,'CellCLI>',{f:FM,z:16,w:400,c:MUT,a:'end'});
+  /* physical disk */
+  reg('pd',62,300,170,250);
+  s+='<rect x="70" y="320" width="154" height="200" rx="14" fill="'+C.pd+'" stroke="#2B2B2B" stroke-width="2.2"/><circle cx="147" cy="405" r="56" fill="#FFFFFF" stroke="#2B2B2B" stroke-width="2"/><circle cx="147" cy="405" r="10" fill="#2B2B2B"/><path d="M190 480 L160 415" stroke="#2B2B2B" stroke-width="5" stroke-linecap="round"/>';
+  s+=t(147,546,'Physical disk 8:0',{f:FB,z:16,w:600});
+  s+=arrow(232,420,266,420);
+  /* LUN with system area */
+  reg('lun',268,280,150,300);reg('sys',270,300,146,58);
+  s+=cylP(270,290,146,260,C.lun,'#EEF2F4')+'<path d="M270 312 L270 350 A73 16 0 0 0 416 350 L416 312" fill="#9AA6AD" stroke="#2B2B2B" stroke-width="1.5"/>';
+  s+=t(343,340,'system area',{f:FB,z:13,w:600,c:'#FFFFFF'})+t(343,455,'LUN',{z:24,w:600})+t(343,480,'0_0',{f:FM,z:15,w:400,c:MUT})+t(343,576,'/dev/sda',{f:FM,z:15,w:400,c:MUT});
+  s+=arrow(418,440,456,440);
+  /* cell disk */
+  reg('cd',456,300,154,260);
+  s+=cylP(458,320,150,230,C.cd,'#FBE09E')+t(533,445,'Cell',{z:24,w:600})+t(533,474,'Disk',{z:24,w:600})+t(533,576,'CD_00_cel01',{f:FM,z:15,w:400,c:MUT});
+  s+=arrow(610,440,650,440);
+  /* grid disks hot/cold */
+  reg('gd',652,236,170,420);reg('gdHot',652,236,170,250);reg('gdCold',652,480,170,176);
+  s+='<path d="M656 262 L656 640 A80 18 0 0 0 816 640 L816 262" fill="'+C.gd+'" stroke="#2B2B2B" stroke-width="2.2"/><path d="M656 262 L656 470 A80 18 0 0 0 816 470 L816 262" fill="'+C.hot+'" stroke="#2B2B2B" stroke-width="2.2"/><ellipse cx="736" cy="262" rx="80" ry="18" fill="#DE8B7E" stroke="#2B2B2B" stroke-width="2.2"/>';
+  s+=t(736,350,'Grid Disk',{z:22,w:600,c:'#FFFFFF'})+t(736,378,'DATAC1',{f:FM,z:17,w:700,c:'#FFFFFF'})+t(736,404,'(hot part)',{f:FB,z:15,w:400,c:'#FFFFFF'});
+  s+=t(736,540,'Grid Disk',{z:22,w:600})+t(736,568,'RECOC1',{f:FM,z:17,w:700})+t(736,594,'(cold part)',{f:FB,z:15,w:400});
+  s+=t(730,690,'DATAC1_CD_00_cel01 · RECOC1_CD_00_cel01',{f:FM,z:12,w:400,c:MUT});
+  /* ASM side */
+  reg('asm',890,170,190,540);s+='<rect x="890" y="170" width="190" height="540" rx="6" fill="#FBE3E1" stroke="#2B2B2B" stroke-width="2.5"/>'+t(985,204,'ASM',{f:FB,z:20,w:700})+t(985,226,'DB server',{f:FB,z:14,w:400,c:MUT});
+  reg('asmData',906,300,158,120);reg('asmReco',906,500,158,120);
+  s+='<rect x="906" y="300" width="158" height="120" rx="10" fill="'+C.asm+'" stroke="#2B2B2B" stroke-width="2"/>'+t(985,340,'ASM disk',{f:FB,z:16,w:600})+t(985,366,'DATAC1_CD_00',{f:FM,z:14,w:600})+t(985,388,'_CEL01',{f:FM,z:14,w:600})+t(985,410,'→ +DATAC1',{f:FB,z:14,w:700,c:'#7A1E12'});
+  s+='<rect x="906" y="500" width="158" height="120" rx="10" fill="'+C.asm+'" stroke="#2B2B2B" stroke-width="2"/>'+t(985,540,'ASM disk',{f:FB,z:16,w:600})+t(985,566,'RECOC1_CD_00',{f:FM,z:14,w:600})+t(985,588,'_CEL01',{f:FM,z:14,w:600})+t(985,610,'→ +RECOC1',{f:FB,z:14,w:700,c:'#7A1E12'});
+  s+='<path d="M822 360 L904 360" stroke="#2B2B2B" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#da)"/><path d="M822 560 L904 560" stroke="#2B2B2B" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#da)"/>';
+  s+=t(863,350,'iDB',{f:FB,z:12,w:700,c:MUT})+t(863,550,'iDB',{f:FB,z:12,w:700,c:MUT});
+  /* lower strip: 3 cells x 12 grid disks */
+  s+=t(40,746,'3 cell × 12 disk: her cell bir failure group',{f:FB,z:17,w:700,a:'start'});
+  [0,1,2].forEach(c=>{const x=40+c*352,y=760;reg('sc'+c,x,y,336,190);
+    s+='<rect x="'+x+'" y="'+y+'" width="336" height="190" rx="8" fill="#D5EADF" stroke="#2B2B2B" stroke-width="1.8"/>'+t(x+16,y+28,'cel0'+(c+1),{f:FM,z:16,w:700,a:'start'})+t(x+320,y+28,'failgroup CEL0'+(c+1),{f:FB,z:14,w:600,c:MUT,a:'end'});
+    for(let k=0;k<12;k++){const dx=x+18+(k%6)*52,dy=y+44+Math.floor(k/6)*70;reg('d'+c+'_'+k,dx,dy,42,60);
+      s+='<rect x="'+dx+'" y="'+dy+'" width="42" height="36" fill="'+C.hot+'" stroke="#2B2B2B" stroke-width="1.2"/><rect x="'+dx+'" y="'+(dy+36)+'" width="42" height="24" fill="'+C.gd+'" stroke="#2B2B2B" stroke-width="1.2"/>'+t(dx+21,dy+23,String(k).padStart(2,'0'),{f:FM,z:12,w:700,c:'#FFFFFF'})}
+  });
+  s+='<rect x="40" y="962" width="1040" height="96" rx="8" fill="#FFFFFF" stroke="#E4E1D8" stroke-width="1.5"/>';
+  reg('dgData',56,976,500,68);reg('dgReco',572,976,494,68);
+  s+='<rect x="56" y="976" width="500" height="68" rx="8" fill="'+C.hot+'"/>'+t(306,1004,'+DATAC1 · HIGH redundancy',{f:FB,z:18,w:700,c:'#FFFFFF'})+t(306,1030,'36 grid disk · 3 failure group',{f:FB,z:15,w:400,c:'#FFFFFF'});
+  s+='<rect x="572" y="976" width="494" height="68" rx="8" fill="'+C.gd+'"/>'+t(819,1004,'+RECOC1 · HIGH redundancy',{f:FB,z:18,w:700})+t(819,1030,'36 grid disk · 3 failure group',{f:FB,z:15,w:400});
+  /* terminal panel */
+  s+='<rect x="1110" y="104" width="710" height="954" rx="16" fill="#0B1426" stroke="#22304D" stroke-width="1.5"/><rect x="1110" y="104" width="710" height="46" rx="16" fill="#14213D"/><rect x="1110" y="134" width="710" height="16" fill="#14213D"/>';
+  s+='<circle cx="1138" cy="127" r="7" fill="#E5534B"/><circle cx="1160" cy="127" r="7" fill="#E09A00"/><circle cx="1182" cy="127" r="7" fill="#57AB5A"/>';
+  return s;
+}
+const BASE=base();
+/* terminal lines: [kind,text]  p=prompt+cmd (prompt split at first '> ' or '$ '), c=continuation, o=output, k=comment, b=blank */
+const ST=[
+ {t:'Physical disk\'ten ASM disk\'e',l:['Bir physical disk ASM\'e ulaşana kadar üç katmandan geçer: LUN, cell disk ve grid disk. Her katman ayrı bir sorunu çözer.','CellCLI komutları cell\'de celladmin ile, SQL komutları DB server\'daki ASM instance\'ta SYSASM ile çalışır.'],
+  hl:['cPd','cLun','cCd','cGd','cAsm'],tt:'Komutlar nerede çalışır',term:[
+  ['k','-- Cell (storage server), kullanıcı celladmin'],['p','$ ssh celladmin@cel01'],['p','$ cellcli'],['o','CellCLI: Release 25.2.x - Production'],['b',''],
+  ['k','-- Tüm cell\'lerde aynı anda (cell_group: cell listesi)'],['p','$ dcli -g cell_group -l celladmin "cellcli -e list cell"'],['b',''],
+  ['k','-- DB server, Grid Infrastructure kullanıcısı'],['p','$ sqlplus / as sysasm'],['b',''],
+  ['k','-- Bu akışta sırayla:'],['o',' 1  LIST PHYSICALDISK          fiziksel disk'],['o',' 2  LIST LUN                   controller\'ın sunduğu LUN'],['o',' 3  CREATE / LIST CELLDISK     cell software birimi'],['o',' 4  CREATE GRIDDISK ... PREFIX  ASM\'e açılacak parçalar'],['o',' 5  LIST GRIDDISK ... offset    hot / cold yerleşim'],['o',' 6  v$asm_disk                 ASM\'in gördüğü disk\'ler'],['o',' 7  CREATE DISKGROUP           disk group\'a atama'],['o',' 8  kontrol: iki taraftan'],['o',' 9  disk arızası ve değişim']]},
+ {t:'1 · PHYSICALDISK',l:['Physical disk donanımın kendisidir: HC storage server\'da 12 HDD ve ayrıca flash kartlar vardır. Adı enclosure:slot biçimindedir.','Cell software bu seviyede yalnızca disk\'i izler: sağlık, arıza, değişim. Üzerinde doğrudan alan tanımlanmaz.'],
+  hl:['cPd','pd'],tt:'cel01 · CellCLI',term:[
+  ['p','CellCLI> LIST PHYSICALDISK ATTRIBUTES name, diskType,'],['c','         physicalSize, status'],
+  ['o','   8:0         HardDisk    16.37T   normal'],['o','   8:1         HardDisk    16.37T   normal'],['o','   8:2         HardDisk    16.37T   normal'],['o','   ...'],['o','   8:11        HardDisk    16.37T   normal'],['o','   FLASH_1_1   FlashDisk    5.82T   normal'],['o','   FLASH_2_1   FlashDisk    5.82T   normal'],['o','   ...'],['b',''],
+  ['p','CellCLI> LIST PHYSICALDISK 8:0 DETAIL'],['o','   name:           8:0'],['o','   diskType:       HardDisk'],['o','   luns:           0_0'],['o','   slotNumber:     0'],['o','   status:         normal'],['b',''],['k','-- Değerler örnek; boyut model ve nesle göre değişir.']]},
+ {t:'2 · LUN: neden var?',l:['Disk controller her disk\'i işletim sistemine bir LUN olarak sunar. Exadata\'da her LUN tek bir disk\'tir; hardware RAID yoktur, redundancy ASM\'in işidir.','İlk iki disk\'in LUN\'unda ayrıca system area (Oracle Linux ve cell software) bulunur: isSystemLun = TRUE. LUN\'lar kurulumda otomatik oluşur.'],
+  hl:['cLun','lun','sys'],tt:'cel01 · CellCLI',term:[
+  ['p','CellCLI> LIST LUN ATTRIBUTES name, deviceName,'],['c','         isSystemLun, cellDisk, status'],
+  ['o','   0_0    /dev/sda   TRUE    CD_00_cel01   normal'],['o','   0_1    /dev/sdb   TRUE    CD_01_cel01   normal'],['o','   0_2    /dev/sdc   FALSE   CD_02_cel01   normal'],['o','   ...'],['o','   0_11   /dev/sdl   FALSE   CD_11_cel01   normal'],['b',''],
+  ['k','-- system area: iki disk\'te mirror\'lı OS ve cell software'],['p','$ df -h /'],['o','/dev/md24p5   15G  4.1G   11G  28% /'],['b',''],
+  ['k','-- Bu yüzden CD_00 ve CD_01, diğer cell disk\'lerden'],['k','-- biraz küçüktür. LUN\'u elle yaratmanız gerekmez.']]},
+ {t:'3 · CELLDISK: neden var?',l:['Cell disk, cell software\'in LUN üzerindeki kendi birimidir: system area dışındaki alanı ve metadata\'yı yönetir.','I/O, IORM ve hata yönetimi cell disk üzerinden yürür. Flash\'taki cell disk\'ler (FD_) Flash Cache ve Flash Log için kullanılır.'],
+  hl:['cCd','cd'],tt:'cel01 · CellCLI',term:[
+  ['k','-- Normalde OEDA kurulumda yapar; elle gerekirse:'],['p','CellCLI> CREATE CELLDISK ALL HARDDISK'],['o','CellDisk CD_00_cel01 successfully created'],['o','CellDisk CD_01_cel01 successfully created'],['o','...'],['o','CellDisk CD_11_cel01 successfully created'],['b',''],
+  ['p','CellCLI> LIST CELLDISK ATTRIBUTES name, lun, size,'],['c','         freeSpace, status'],
+  ['o','   CD_00_cel01   0_0    16.24T   16.24T   normal'],['o','   CD_01_cel01   0_1    16.24T   16.24T   normal'],['o','   CD_02_cel01   0_2    16.33T   16.33T   normal'],['o','   ...'],['o','   FD_00_cel01   FLASH_1_1  5.82T    0   normal'],['b',''],
+  ['k','-- freeSpace = henüz grid disk\'e verilmemiş alan.'],['k','-- Flash cell disk\'lerin tamamı Flash Cache / Flash Log.']]},
+ {t:'4 · GRIDDISK: neden gerekli?',l:['Bir cell disk\'i farklı disk group\'lar arasında paylaştırmak için grid disk\'lere bölünür: ör. DATAC1 ve RECOC1. ASM\'e açılan birim grid disk\'tir.','PREFIX tüm cell disk\'lerde aynı adlı grid disk\'ler yaratır: PREFIX_cell disk adı. size verilmezse kalan alanın tamamı kullanılır.'],
+  hl:['cGd','gd'],tt:'cel01 · CellCLI',term:[
+  ['k','-- Önce DATA: disk\'in dış (hızlı) kısmına yerleşir'],['p','CellCLI> CREATE GRIDDISK ALL HARDDISK PREFIX=DATAC1,'],['c','         size=13T'],['o','GridDisk DATAC1_CD_00_cel01 successfully created'],['o','...'],['o','GridDisk DATAC1_CD_11_cel01 successfully created'],['b',''],
+  ['k','-- Sonra RECO: size yok, kalan alanın tamamı'],['p','CellCLI> CREATE GRIDDISK ALL HARDDISK PREFIX=RECOC1'],['o','GridDisk RECOC1_CD_00_cel01 successfully created'],['o','...'],['b',''],
+  ['k','-- Aynı komut tüm cell\'lerde:'],['p','$ dcli -g cell_group -l celladmin \\'],['c','   "cellcli -e create griddisk all harddisk \\'],['c','    prefix=DATAC1, size=13T"'],['b',''],['k','-- Boyutlar örnek; OEDA DATA/RECO oranını kurulumda belirler.']]},
+ {t:'5 · Hot part ve cold part',l:['Önce yaratılan grid disk, disk\'in dış track\'lerine (düşük offset) yerleşir; orada throughput daha yüksektir: hot part.','Bu yüzden DATA önce, RECO sonra yaratılır. offset attribute\'u grid disk\'in cell disk üzerindeki yerini gösterir.'],
+  hl:['gdHot','gdCold'],tt:'cel01 · CellCLI',term:[
+  ['p','CellCLI> LIST GRIDDISK ATTRIBUTES name, cellDisk,'],['c','         offset, size'],
+  ['o','   DATAC1_CD_02_cel01  CD_02_cel01  48M       13T'],['o','   RECOC1_CD_02_cel01  CD_02_cel01  13.0001T  3.33T'],['o','   ...'],['b',''],
+  ['k','-- Düşük offset  = dış track = hot part  (DATAC1)'],['k','-- Yüksek offset = iç track = cold part (RECOC1)'],['b',''],
+  ['p','CellCLI> LIST CELLDISK CD_02_cel01 ATTRIBUTES freeSpace'],['o','   0'],['b',''],['k','-- Cell disk\'te boş alan kalmadı: tamamı iki grid disk\'e'],['k','-- bölündü. Flash\'ta bu ayrım yoktur.']]},
+ {t:'6 · ASM grid disk\'leri görür',l:['Grid disk\'ler iDB üzerinden ASM\'e görünür. Hangi cell\'lere gidileceğini DB server\'daki cellip.ora, path\'leri asm_diskstring = \'o/*/*\' belirler.','Henüz bir disk group\'a ait olmayan grid disk\'in header_status\'u CANDIDATE olur. ASM disk ile grid disk birebirdir.'],
+  hl:['cAsm','asmData','asmReco','sc0','sc1','sc2'],tt:'DB server · ASM instance',term:[
+  ['p','$ cat /etc/oracle/cell/network-config/cellip.ora'],['o','cell="192.168.10.5;192.168.10.6"'],['o','cell="192.168.10.7;192.168.10.8"'],['o','cell="192.168.10.9;192.168.10.10"'],['b',''],
+  ['p','SQL> SHOW PARAMETER asm_diskstring'],['o','asm_diskstring       string     o/*/*'],['b',''],
+  ['p','SQL> SELECT path, header_status FROM v$asm_disk'],['c','  2  WHERE header_status = \'CANDIDATE\';'],
+  ['o','PATH                                         HEADER_STATU'],['o','o/192.168.10.5;192.168.10.6/DATAC1_CD_00_cel01 CANDIDATE'],['o','o/192.168.10.5;192.168.10.6/RECOC1_CD_00_cel01 CANDIDATE'],['o','...'],['o','72 rows selected.'],['b',''],['k','-- 3 cell × 12 disk × 2 grid disk = 72. X8M+ path\'te'],['k','-- cell\'in iki RoCE IP\'si \';\' ile yazılır. IP\'ler örnek.']]},
+ {t:'7 · Disk group\'a atama',l:['Aynı prefix\'li grid disk\'ler tek disk group\'ta toplanır. ASM her cell\'i otomatik olarak ayrı bir failure group yapar.','Mirror kopyalar hep farklı cell\'lere yazılır: HIGH redundancy\'de her extent üç cell\'de durur, iki cell aynı anda gitse de veri kaybolmaz.'],
+  hl:['dgData','dgReco','sc0','sc1','sc2'],tt:'DB server · ASM instance',term:[
+  ['p','SQL> CREATE DISKGROUP DATAC1 HIGH REDUNDANCY'],['c','  2  DISK \'o/*/DATAC1_*\''],['c','  3  ATTRIBUTE \'compatible.asm\'          = \'19.0.0.0\','],['c','  4            \'compatible.rdbms\'        = \'19.0.0.0\','],['c','  5            \'cell.smart_scan_capable\' = \'TRUE\','],['c','  6            \'au_size\'                 = \'4M\';'],['o','Diskgroup created.'],['b',''],
+  ['p','SQL> CREATE DISKGROUP RECOC1 HIGH REDUNDANCY'],['c','  2  DISK \'o/*/RECOC1_*\''],['c','  3  ATTRIBUTE \'compatible.asm\'          = \'19.0.0.0\','],['c','  4            \'compatible.rdbms\'        = \'19.0.0.0\','],['c','  5            \'cell.smart_scan_capable\' = \'TRUE\','],['c','  6            \'au_size\'                 = \'4M\';'],['o','Diskgroup created.'],['b',''],
+  ['k','-- FAILGROUP yazmadık: Exadata\'da ASM her cell\'in'],['k','-- grid disk\'lerini o cell adıyla bir failure group yapar.']]},
+ {t:'8 · Kontrol: iki taraftan',l:['Cell tarafında asmDiskGroupName ve asmModeStatus, ASM tarafında v$asm_disk aynı bağı gösterir: ASM disk adı = grid disk adı, failgroup = cell.','asmDeactivationOutcome = Yes ise o grid disk, ASM redundancy\'si bozulmadan offline alınabilir (ör. cell bakımından önce).'],
+  hl:['cGd','cAsm','gd','asmData','asmReco','dgData','dgReco'],tt:'ASM instance · cel01',term:[
+  ['p','SQL> SELECT failgroup, COUNT(*) FROM v$asm_disk'],['c','  2  WHERE name LIKE \'DATAC1%\' GROUP BY failgroup;'],['o','FAILGROUP    COUNT(*)'],['o','CEL01              12'],['o','CEL02              12'],['o','CEL03              12'],['b',''],
+  ['p','CellCLI> LIST GRIDDISK ATTRIBUTES name, asmDiskGroupName,'],['c','         asmModeStatus, asmDeactivationOutcome'],['o','   DATAC1_CD_00_cel01   DATAC1   ONLINE   Yes'],['o','   RECOC1_CD_00_cel01   RECOC1   ONLINE   Yes'],['o','   ...'],['b',''],
+  ['k','-- Tüm cell\'lerde tek komutla:'],['p','$ dcli -g cell_group -l celladmin \\'],['c','   "cellcli -e list griddisk attributes \\'],['c','    name,asmmodestatus,asmdeactivationoutcome"']]},
+ {t:'9 · Disk arızası ve değişim',l:['Physical disk arızalanınca ASM o disk\'teki grid disk\'leri drop eder ve rebalance ile redundancy\'yi diğer disk\'lerde yeniden kurar.','Yeni disk takılınca cell LUN, cell disk ve grid disk\'leri aynı adlarla kendiliğinden yaratır; ASM disk\'leri geri ekler ve rebalance eder.'],
+  hl:['pd','lun','cd','gd'],fail:'d0_5',tt:'cel01 · ASM instance',term:[
+  ['p','CellCLI> LIST PHYSICALDISK WHERE status != normal'],['o','   8:5      HardDisk     failed'],['b',''],
+  ['p','SQL> SELECT name, mode_status, state FROM v$asm_disk'],['c','  2  WHERE name LIKE \'%CD_05_CEL01\';'],['o','DATAC1_CD_05_CEL01   OFFLINE   DROPPING'],['o','RECOC1_CD_05_CEL01   OFFLINE   DROPPING'],['b',''],
+  ['p','SQL> SELECT group_number, operation, state, est_minutes'],['c','  2  FROM v$asm_operation;'],['o','           1 REBAL      RUN            42'],['b',''],
+  ['k','-- Disk değiştirildikten sonra, elle komut gerekmeden:'],['p','CellCLI> LIST GRIDDISK WHERE cellDisk = CD_05_cel01'],['c','         ATTRIBUTES name, status, asmModeStatus'],['o','   DATAC1_CD_05_cel01   active   ONLINE'],['o','   RECOC1_CD_05_cel01   active   ONLINE']]}
+];
+function term(st){let s=t(1206,133,st.tt,{f:FB,z:15,w:600,c:'#C9D3E3',a:'start'});let y=196;
+  st.term.forEach(l=>{const k=l[0],x=1136;
+    if(k==='b'){y+=16;return}
+    if(k==='p'){const m=/^(CellCLI> |SQL> |\$ )(.*)$/.exec(l[1]);s+='<text x="'+x+'" y="'+y+'" font-family="'+FM+'" font-size="18" xml:space="preserve"><tspan fill="#E09A00" font-weight="700">'+esc(m[1])+'</tspan><tspan fill="#FFFFFF" font-weight="600">'+esc(m[2])+'</tspan></text>'}
+    else if(k==='c')s+=t(x,y,l[1],{f:FM,z:18,w:600,c:'#FFFFFF',a:'start'});
+    else if(k==='k')s+=t(x,y,l[1],{f:FM,z:16,w:400,c:'#7F8EA8',a:'start',st:1});
+    else s+=t(x,y,l[1],{f:FM,z:17,w:400,c:'#9FE0C0',a:'start'});
+    y+=31});return s}
+function svg(i){const st=ST[i];
+  let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Adım '+i+': '+esc(st.t)+'"><defs><marker id="da" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2B2B2B"/></marker></defs>'+BASE;
+  (st.hl||[]).forEach(id=>{const g=G[id];s+='<rect x="'+(g[0]-5)+'" y="'+(g[1]-5)+'" width="'+(g[2]+10)+'" height="'+(g[3]+10)+'" rx="12" fill="#FFF1C9" fill-opacity="0.35" stroke="'+GOLD+'" stroke-width="4" style="mix-blend-mode:multiply"/>'});
+  if(st.fail){const g=G[st.fail];s+='<rect x="'+(g[0]-4)+'" y="'+(g[1]-4)+'" width="'+(g[2]+8)+'" height="'+(g[3]+8)+'" rx="6" fill="#FFFFFF" fill-opacity="0.7" stroke="#C0392B" stroke-width="4"/><path d="M'+(g[0]+4)+' '+(g[1]+6)+' L'+(g[0]+g[2]-4)+' '+(g[1]+g[3]-6)+' M'+(g[0]+g[2]-4)+' '+(g[1]+6)+' L'+(g[0]+4)+' '+(g[1]+g[3]-6)+'" stroke="#C0392B" stroke-width="6" stroke-linecap="round"/>'+t(g[0]+g[2]/2,g[1]-12,'8:5 failed',{f:FB,z:13,w:700,c:'#C0392B'})}
+  s+=term(st);
+  s+='<rect x="0" y="1086" width="'+W+'" height="'+(H-1086)+'" fill="'+NAVY+'"/><rect x="72" y="1124" width="92" height="92" rx="46" fill="'+GOLD+'"/>'+t(118,1186,String(i),{z:44});
+  s+=t(196,1140,st.t,{z:30,c:'#FFFFFF',a:'start'})+t(196,1182,st.l[0],{f:FB,z:19,w:400,c:'#C9D3E3',a:'start'})+t(196,1214,st.l[1],{f:FB,z:19,w:400,c:'#C9D3E3',a:'start'});
+  return s+'</svg>'}
+const stage=document.getElementById('disk-stage'),art=document.getElementById('disk-art'),count=document.getElementById('disk-count'),prev=document.getElementById('disk-prev'),next=document.getElementById('disk-next');
+let cur=0;const N=ST.length;
+function show(i){cur=Math.max(0,Math.min(N-1,i));art.innerHTML=svg(cur);count.textContent=cur+'/'+(N-1);prev.disabled=cur===0;next.disabled=cur===N-1;
+  if(location.hash!=='#disk-'+cur)history.replaceState(null,'','#disk-'+cur)}
+prev.onclick=e=>{e.stopPropagation();show(cur-1)};next.onclick=e=>{e.stopPropagation();show(cur+1)};document.getElementById('disk-nav').onclick=e=>e.stopPropagation();
+/* clicks on the terminal panel select text instead of advancing */
+stage.onclick=e=>{if(window.getSelection().toString())return;show(e.shiftKey?cur-1:cur+1)};
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();show(cur+1)}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();show(cur-1)}
+  else if(e.key==='Home')show(0);else if(e.key==='End')show(N-1)});
+function route(){const m=/^#disk-(\d+)$/.exec(location.hash);show(m?+m[1]:cur)}
+window.addEventListener('hashchange',route);route();
+})();
+</script>
+</body></html>
