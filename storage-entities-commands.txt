@@ -1,0 +1,247 @@
+Exadata disk katmanları: PHYSICALDISK → LUN → CELLDISK → GRIDDISK → ASM disk
+Komutlar (storage-entities-flow.html akışındaki sırayla)
+Canlı akış: https://burakuysal8.github.io/exadata/storage-entities-flow.html
+
+Notlar:
+  - "CellCLI>" satırları cell üzerinde celladmin ile cellcli içinde çalışır.
+  - "SQL>" satırları DB server'da ASM instance'ta (sqlplus / as sysasm) çalışır.
+  - "$" satırları shell komutudur.
+  - Çıktılar ve değerler (boyutlar, IP'ler, size=13T) örnektir; model ve kuruluma göre değişir.
+  - CellCLI komutları tek satırdır; ekranda bölünen komutlar burada birleştirildi.
+
+========================================================================
+0 · Physical disk'ten ASM disk'e   [Komutlar nerede çalışır]
+========================================================================
+# Bir physical disk ASM'e ulaşana kadar üç katmandan geçer: LUN, cell disk ve grid disk. Her katman ayrı bir sorunu çözer.
+# CellCLI komutları cell'de celladmin ile, SQL komutları DB server'daki ASM instance'ta SYSASM ile çalışır.
+
+-- Cell (storage server), kullanıcı celladmin
+$ ssh celladmin@cel01
+$ cellcli
+    | CellCLI: Release 25.2.x - Production
+
+-- Tüm cell'lerde aynı anda (cell_group: cell listesi)
+$ dcli -g cell_group -l celladmin "cellcli -e list cell"
+
+-- DB server, Grid Infrastructure kullanıcısı
+$ sqlplus / as sysasm
+
+-- Bu akışta sırayla:
+    | 1  LIST PHYSICALDISK          fiziksel disk
+    | 2  LIST LUN                   controller'ın sunduğu LUN
+    | 3  CREATE / LIST CELLDISK     cell software birimi
+    | 4  CREATE GRIDDISK ... PREFIX  ASM'e açılacak parçalar
+    | 5  LIST GRIDDISK ... offset    hot / cold yerleşim
+    | 6  v$asm_disk                 ASM'in gördüğü disk'ler
+    | 7  CREATE DISKGROUP           disk group'a atama
+    | 8  kontrol: iki taraftan
+    | 9  disk arızası ve değişim
+
+========================================================================
+1 · PHYSICALDISK   [cel01 · CellCLI]
+========================================================================
+# Physical disk donanımın kendisidir: HC storage server'da 12 HDD ve ayrıca flash kartlar vardır. Adı enclosure:slot biçimindedir.
+# Cell software bu seviyede yalnızca disk'i izler: sağlık, arıza, değişim. Üzerinde doğrudan alan tanımlanmaz.
+
+CellCLI> LIST PHYSICALDISK ATTRIBUTES name, diskType, physicalSize, status
+    | 8:0         HardDisk    16.37T   normal
+    | 8:1         HardDisk    16.37T   normal
+    | 8:2         HardDisk    16.37T   normal
+    | ...
+    | 8:11        HardDisk    16.37T   normal
+    | FLASH_1_1   FlashDisk    5.82T   normal
+    | FLASH_2_1   FlashDisk    5.82T   normal
+    | ...
+
+CellCLI> LIST PHYSICALDISK 8:0 DETAIL
+    | name:           8:0
+    | diskType:       HardDisk
+    | luns:           0_0
+    | slotNumber:     0
+    | status:         normal
+
+-- Değerler örnek; boyut model ve nesle göre değişir.
+
+========================================================================
+2 · LUN: neden var?   [cel01 · CellCLI]
+========================================================================
+# Disk controller her disk'i işletim sistemine bir LUN olarak sunar. Exadata'da her LUN tek bir disk'tir; hardware RAID yoktur, redundancy ASM'in işidir.
+# İlk iki disk'in LUN'unda ayrıca system area (Oracle Linux ve cell software) bulunur: isSystemLun = TRUE. LUN'lar kurulumda otomatik oluşur.
+
+CellCLI> LIST LUN ATTRIBUTES name, deviceName, isSystemLun, cellDisk, status
+    | 0_0    /dev/sda   TRUE    CD_00_cel01   normal
+    | 0_1    /dev/sdb   TRUE    CD_01_cel01   normal
+    | 0_2    /dev/sdc   FALSE   CD_02_cel01   normal
+    | ...
+    | 0_11   /dev/sdl   FALSE   CD_11_cel01   normal
+
+-- system area: iki disk'te mirror'lı OS ve cell software
+$ df -h /
+    | /dev/md24p5   15G  4.1G   11G  28% /
+
+-- Bu yüzden CD_00 ve CD_01, diğer cell disk'lerden
+-- biraz küçüktür. LUN'u elle yaratmanız gerekmez.
+
+========================================================================
+3 · CELLDISK: neden var?   [cel01 · CellCLI]
+========================================================================
+# Cell disk, cell software'in LUN üzerindeki kendi birimidir: system area dışındaki alanı ve metadata'yı yönetir.
+# I/O, IORM ve hata yönetimi cell disk üzerinden yürür. Flash'taki cell disk'ler (FD_) Flash Cache ve Flash Log için kullanılır.
+
+-- Normalde OEDA kurulumda yapar; elle gerekirse:
+CellCLI> CREATE CELLDISK ALL HARDDISK
+    | CellDisk CD_00_cel01 successfully created
+    | CellDisk CD_01_cel01 successfully created
+    | ...
+    | CellDisk CD_11_cel01 successfully created
+
+CellCLI> LIST CELLDISK ATTRIBUTES name, lun, size, freeSpace, status
+    | CD_00_cel01   0_0    16.24T   16.24T   normal
+    | CD_01_cel01   0_1    16.24T   16.24T   normal
+    | CD_02_cel01   0_2    16.33T   16.33T   normal
+    | ...
+    | FD_00_cel01   FLASH_1_1  5.82T    0   normal
+
+-- freeSpace = henüz grid disk'e verilmemiş alan.
+-- Flash cell disk'lerin tamamı Flash Cache / Flash Log.
+
+========================================================================
+4 · GRIDDISK: neden gerekli?   [cel01 · CellCLI]
+========================================================================
+# Bir cell disk'i farklı disk group'lar arasında paylaştırmak için grid disk'lere bölünür: ör. DATAC1 ve RECOC1. ASM'e açılan birim grid disk'tir.
+# PREFIX tüm cell disk'lerde aynı adlı grid disk'ler yaratır: PREFIX_cell disk adı. size verilmezse kalan alanın tamamı kullanılır.
+
+-- Önce DATA: disk'in dış (hızlı) kısmına yerleşir
+CellCLI> CREATE GRIDDISK ALL HARDDISK PREFIX=DATAC1, size=13T
+    | GridDisk DATAC1_CD_00_cel01 successfully created
+    | ...
+    | GridDisk DATAC1_CD_11_cel01 successfully created
+
+-- Sonra RECO: size yok, kalan alanın tamamı
+CellCLI> CREATE GRIDDISK ALL HARDDISK PREFIX=RECOC1
+    | GridDisk RECOC1_CD_00_cel01 successfully created
+    | ...
+
+-- Aynı komut tüm cell'lerde:
+$ dcli -g cell_group -l celladmin \
+   "cellcli -e create griddisk all harddisk \
+    prefix=DATAC1, size=13T"
+
+-- Boyutlar örnek; OEDA DATA/RECO oranını kurulumda belirler.
+
+========================================================================
+5 · Hot part ve cold part   [cel01 · CellCLI]
+========================================================================
+# Önce yaratılan grid disk, disk'in dış track'lerine (düşük offset) yerleşir; orada throughput daha yüksektir: hot part.
+# Bu yüzden DATA önce, RECO sonra yaratılır. offset attribute'u grid disk'in cell disk üzerindeki yerini gösterir.
+
+CellCLI> LIST GRIDDISK ATTRIBUTES name, cellDisk, offset, size
+    | DATAC1_CD_02_cel01  CD_02_cel01  48M       13T
+    | RECOC1_CD_02_cel01  CD_02_cel01  13.0001T  3.33T
+    | ...
+
+-- Düşük offset  = dış track = hot part  (DATAC1)
+-- Yüksek offset = iç track = cold part (RECOC1)
+
+CellCLI> LIST CELLDISK CD_02_cel01 ATTRIBUTES freeSpace
+    | 0
+
+-- Cell disk'te boş alan kalmadı: tamamı iki grid disk'e
+-- bölündü. Flash'ta bu ayrım yoktur.
+
+========================================================================
+6 · ASM grid disk'leri görür   [DB server · ASM instance]
+========================================================================
+# Grid disk'ler iDB üzerinden ASM'e görünür. Hangi cell'lere gidileceğini DB server'daki cellip.ora, path'leri asm_diskstring = 'o/*/*' belirler.
+# Henüz bir disk group'a ait olmayan grid disk'in header_status'u CANDIDATE olur. ASM disk ile grid disk birebirdir.
+
+$ cat /etc/oracle/cell/network-config/cellip.ora
+    | cell="192.168.10.5;192.168.10.6"
+    | cell="192.168.10.7;192.168.10.8"
+    | cell="192.168.10.9;192.168.10.10"
+
+SQL> SHOW PARAMETER asm_diskstring
+    | asm_diskstring       string     o/*/*
+
+SQL> SELECT path, header_status FROM v$asm_disk
+     WHERE header_status = 'CANDIDATE';
+    | PATH                                         HEADER_STATU
+    | o/192.168.10.5;192.168.10.6/DATAC1_CD_00_cel01 CANDIDATE
+    | o/192.168.10.5;192.168.10.6/RECOC1_CD_00_cel01 CANDIDATE
+    | ...
+    | 72 rows selected.
+
+-- 3 cell × 12 disk × 2 grid disk = 72. X8M+ path'te
+-- cell'in iki RoCE IP'si ';' ile yazılır. IP'ler örnek.
+
+========================================================================
+7 · Disk group'a atama   [DB server · ASM instance]
+========================================================================
+# Aynı prefix'li grid disk'ler tek disk group'ta toplanır. ASM her cell'i otomatik olarak ayrı bir failure group yapar.
+# Mirror kopyalar hep farklı cell'lere yazılır: HIGH redundancy'de her extent üç cell'de durur, iki cell aynı anda gitse de veri kaybolmaz.
+
+SQL> CREATE DISKGROUP DATAC1 HIGH REDUNDANCY
+     DISK 'o/*/DATAC1_*'
+     ATTRIBUTE 'compatible.asm'          = '19.0.0.0',
+               'compatible.rdbms'        = '19.0.0.0',
+               'cell.smart_scan_capable' = 'TRUE',
+               'au_size'                 = '4M';
+    | Diskgroup created.
+
+SQL> CREATE DISKGROUP RECOC1 HIGH REDUNDANCY
+     DISK 'o/*/RECOC1_*'
+     ATTRIBUTE 'compatible.asm'          = '19.0.0.0',
+               'compatible.rdbms'        = '19.0.0.0',
+               'cell.smart_scan_capable' = 'TRUE',
+               'au_size'                 = '4M';
+    | Diskgroup created.
+
+-- FAILGROUP yazmadık: Exadata'da ASM her cell'in
+-- grid disk'lerini o cell adıyla bir failure group yapar.
+
+========================================================================
+8 · Kontrol: iki taraftan   [ASM instance · cel01]
+========================================================================
+# Cell tarafında asmDiskGroupName ve asmModeStatus, ASM tarafında v$asm_disk aynı bağı gösterir: ASM disk adı = grid disk adı, failgroup = cell.
+# asmDeactivationOutcome = Yes ise o grid disk, ASM redundancy'si bozulmadan offline alınabilir (ör. cell bakımından önce).
+
+SQL> SELECT failgroup, COUNT(*) FROM v$asm_disk
+     WHERE name LIKE 'DATAC1%' GROUP BY failgroup;
+    | FAILGROUP    COUNT(*)
+    | CEL01              12
+    | CEL02              12
+    | CEL03              12
+
+CellCLI> LIST GRIDDISK ATTRIBUTES name, asmDiskGroupName, asmModeStatus, asmDeactivationOutcome
+    | DATAC1_CD_00_cel01   DATAC1   ONLINE   Yes
+    | RECOC1_CD_00_cel01   RECOC1   ONLINE   Yes
+    | ...
+
+-- Tüm cell'lerde tek komutla:
+$ dcli -g cell_group -l celladmin \
+   "cellcli -e list griddisk attributes \
+    name,asmmodestatus,asmdeactivationoutcome"
+
+========================================================================
+9 · Disk arızası ve değişim   [cel01 · ASM instance]
+========================================================================
+# Physical disk arızalanınca ASM o disk'teki grid disk'leri drop eder ve rebalance ile redundancy'yi diğer disk'lerde yeniden kurar.
+# Yeni disk takılınca cell LUN, cell disk ve grid disk'leri aynı adlarla kendiliğinden yaratır; ASM disk'leri geri ekler ve rebalance eder.
+
+CellCLI> LIST PHYSICALDISK WHERE status != normal
+    | 8:5      HardDisk     failed
+
+SQL> SELECT name, mode_status, state FROM v$asm_disk
+     WHERE name LIKE '%CD_05_CEL01';
+    | DATAC1_CD_05_CEL01   OFFLINE   DROPPING
+    | RECOC1_CD_05_CEL01   OFFLINE   DROPPING
+
+SQL> SELECT group_number, operation, state, est_minutes
+     FROM v$asm_operation;
+    | 1 REBAL      RUN            42
+
+-- Disk değiştirildikten sonra, elle komut gerekmeden:
+CellCLI> LIST GRIDDISK WHERE cellDisk = CD_05_cel01 ATTRIBUTES name, status, asmModeStatus
+    | DATAC1_CD_05_cel01   active   ONLINE
+    | RECOC1_CD_05_cel01   active   ONLINE
+
