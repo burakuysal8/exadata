@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exadata Smart Scan ve Storage Index: adım adım</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#ECEAE3;color:#14213D;font:16px/1.55 Inter,Arial,sans-serif}
+header.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:12px;padding:0 max(2vw,10px);background:#14213D;color:#F7F6F2}
+header.top b{font:700 17px Space Grotesk,Arial,sans-serif;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top span{font-size:13px;color:#C9D3E3;white-space:nowrap}
+#scan{display:grid;place-items:center;min-height:calc(100vh - 56px)}
+.stage{position:relative;width:min(100vw,calc((100vh - 56px) * 1860 / 1260));background:#F7F6F2;cursor:pointer;user-select:text}
+.stage svg{display:block;width:100%;height:auto}
+.nav{position:absolute;right:3.6%;bottom:3.2%;display:flex;align-items:center;gap:8px;padding:8px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25)}
+.nav button{width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:#F7F6F2;font:700 22px/1 Space Grotesk,Arial,sans-serif;cursor:pointer;display:grid;place-items:center}
+.nav button:hover:not(:disabled){background:rgba(255,255,255,.14)}
+.nav button:disabled{opacity:.3;cursor:default}
+.nav button:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
+.nav .count{min-width:36px;color:#F7F6F2;font:600 13px Inter,Arial,sans-serif;text-align:center}
+@media(max-width:640px){header.top span{display:none}}
+</style></head><body>
+<header class="top"><b>Exadata Smart Scan ve Storage Index</b><span>Tıkla veya → : sonraki adım · Shift+tık veya ← : önceki</span></header>
+<section id="scan"><div class="stage" id="scan-stage" title="Tıkla: sonraki adım · Shift+tık: önceki"><div id="scan-art"></div>
+<div class="nav" id="scan-nav"><button id="scan-prev" aria-label="Önceki adım">‹</button><div class="count" id="scan-count">0/11</div><button id="scan-next" aria-label="Sonraki adım">›</button></div></div>
+</section>
+<script>
+(function(){
+/* Exadata Smart Scan: one SQL statement from client to cells and back, with the storage index effect */
+const W=1860,H=1260,NAVY='#14213D',GOLD='#E09A00',MUT='#4A5568',PAPER='#F7F6F2',INK='#2B2B2B',OK='#1E7B45',NO='#C0392B';
+const FT='Space Grotesk, Arial, sans-serif',FB='Inter, Arial, sans-serif',FM='JetBrains Mono, Consolas, monospace';
+const G={};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function t(x,y,s,o){o=o||{};return '<text x="'+x+'" y="'+y+'" font-family="'+(o.f||FT)+'" font-size="'+(o.z||20)+'" font-weight="'+(o.w||700)+'" fill="'+(o.c||NAVY)+'" text-anchor="'+(o.a||'middle')+'"'+(o.st?' font-style="italic"':'')+' xml:space="preserve">'+esc(s)+'</text>'}
+function box(id,x,y,w,h,fill,o){o=o||{};if(id)G[id]=[x,y,w,h];return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(o.r===undefined?8:o.r)+'" fill="'+fill+'" stroke="'+(o.s||INK)+'" stroke-width="'+(o.sw||1.8)+'"'+(o.op?' opacity="'+o.op+'"':'')+(o.d?' stroke-dasharray="'+o.d+'"':'')+'/>'}
+const tick=(x,y,k)=>'<path d="M'+(x-11*k)+' '+y+' l'+8*k+' '+9*k+' l'+15*k+' '+(-19*k)+'" stroke="'+OK+'" stroke-width="'+5*k+'" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+const cross=(x,y,k)=>'<path d="M'+(x-9*k)+' '+(y-9*k)+' l'+18*k+' '+18*k+' m0 '+(-18*k)+' l'+(-18*k)+' '+18*k+'" stroke="'+NO+'" stroke-width="'+5*k+'" fill="none" stroke-linecap="round"/>';
+const LIM=20000;
+/* order_amount min/max per 1 MB storage region */
+const REG=[[120,4800],[3100,9500],[18000,27500],[150,19900],[2200,12000],[19500,64000],[500,7400],[900,15600]];
+const RND=[[130,61000],[90,58500],[210,63200],[150,49900],[75,64000],[310,57100],[120,60400],[180,52300]];
+const SRT=[[75,900],[900,2100],[2100,4200],[4200,7000],[7000,11500],[11500,15800],[15800,19900],[20100,64000]];
+const MINI=[[1,6],[0,3]];
+const ROWS=[['100871','14-MAR','4417','18000'],['100872','14-MAR','2093','27500'],['100873','15-MAR','8850','19200'],['100874','15-MAR','6124','22300']];
+const rx=k=>64+k*90;
+function scene(i){
+  const st=ST[i],rnd=!!st.rnd,R=rnd?RND:REG,hit=k=>R[k][1]>LIM;
+  let s='<rect width="'+W+'" height="'+H+'" fill="'+PAPER+'"/>';
+  s+=t(40,52,'Exadata Smart Scan: bir SQL adım adım',{z:32,a:'start'})+t(40,82,'İş veriye gider: filtreleme cell\'de yapılır, storage index gereksiz I/O\'yu hiç başlatmaz',{f:FB,z:17,w:400,c:MUT,a:'start'});
+  /* client */
+  s+=box('client',40,104,320,270,'#FFFFFF',{sw:2.5})+t(60,134,'Client',{f:FB,z:20,w:700,a:'start'});
+  s+=box('sql',54,150,292,96,'#CFE3FB');
+  [['SELECT','customer_id'],['FROM','orders'],['WHERE','order_amount>20000;']].forEach((l,n)=>{s+=t(66,178+n*27,l[0],{f:FM,z:16,w:700,a:'start'})+t(138,178+n*27,l[1],{f:FM,z:16,w:600,a:'start'})});
+  s+=box('res',54,262,292,96,'#F7F6F2',{s:'#B9B4A6',d:i>=9&&!rnd?'':'6 5'});
+  if(i>=9&&!rnd)s+=t(200,288,'CUSTOMER_ID',{f:FM,z:15,w:700})+t(200,312,'2093',{f:FM,z:15,w:600})+t(200,332,'6124',{f:FM,z:15,w:600})+t(200,350,'...',{f:FM,z:15,w:600});
+  else s+=t(200,316,'sonuç satırları',{f:FB,z:15,w:400,c:MUT});
+  /* DB server */
+  s+=box('db',400,104,680,270,'#DCE8F7',{sw:2.5})+t(420,134,'DB server · DB instance',{f:FB,z:20,w:700,a:'start'});
+  s+=box('opt',420,150,310,92,'#FFFFFF')+t(575,186,'Optimizer / plan',{f:FB,z:18})+t(575,214,'TABLE ACCESS STORAGE FULL',{f:FM,z:15,w:600,c:MUT});
+  s+=box('pga',750,150,310,92,'#FFFFFF')+t(905,186,'PGA',{f:FB,z:18})+t(905,214,i>=8&&!rnd?'2 MB: satır ve kolonlar':'Smart Scan sonucu buraya gelir',{f:FB,z:15,w:i>=8&&!rnd?700:400,c:i>=8&&!rnd?OK:MUT});
+  s+=box('bc',420,262,310,94,'#EEF1F5',{d:'7 5'})+t(575,298,'Buffer cache',{f:FB,z:18,c:MUT})+t(575,326,'Smart Scan\'de atlanır',{f:FB,z:15,w:400,c:MUT});
+  s+=box('idb',750,262,310,94,'#F9CB62')+t(905,298,'LIBCELL · iDB',{f:FB,z:18})+t(905,326,'cell\'lerle konuşan katman',{f:FB,z:15,w:400});
+  /* network */
+  s+=box('net',40,394,1040,44,'#2E3B55',{s:'#2E3B55'})+t(60,422,'RDMA Network Fabric (RoCE)',{f:FB,z:16,w:600,c:'#FFFFFF',a:'start'});
+  /* cel01 */
+  s+=box('cel1',40,458,760,600,'#D5EADF',{sw:2.5})+t(60,488,'Exadata Cell · cel01 (CELLSRV)',{f:FB,z:20,a:'start'});
+  s+=box('si',56,502,728,128,'#CFE3FB',{r:18})+t(72,526,'Storage index (cell memory\'sinde): order_amount min / max',{f:FB,z:15,w:600,a:'start'});
+  s+=t(56,662,'orders tablosu, disk üzerinde · her kutu 1 MB storage region',{f:FB,z:15,w:600,a:'start'})+t(784,662,'4 region = 1 ASM AU (4 MB)',{f:FB,z:14,w:400,c:MUT,a:'end'});
+  G.regs=[56,676,728,104];G.idx=[60,536,722,84];
+  for(let k=0;k<8;k++){const x=rx(k),chk=i>=4,h=hit(k),off=i>=5&&!h,rd=(i>=6||rnd)&&h;
+    G['r'+k]=[x,680,82,96];
+    s+=box('i'+k,x,538,82,80,chk?(h?'#DFF3E4':'#FBE3E1'):'#FFFFFF',{r:6})+t(x+41,560,'R'+(k+1),{f:FB,z:13,w:600,c:MUT})+t(x+41,583,'min '+R[k][0],{f:FM,z:13,w:600})+t(x+41,605,'max '+R[k][1],{f:FM,z:13,w:700,c:chk?(h?OK:NO):NAVY});
+    s+=box('',x,680,82,96,off?'#E3E1DA':rd?'#F6A93B':'#F9CB62',{r:4,s:off?'#B9B4A6':INK})+t(x+41,702,'R'+(k+1),{f:FB,z:14,w:700,c:off?'#8B8778':NAVY});
+    if(chk)s+=h?tick(x+39,740,1.1):cross(x+41,738,1.1);else s+=t(x+41,742,'1 MB',{f:FB,z:15,w:400});
+    if(off)s+=t(x+41,768,'I/O yok',{f:FB,z:13,w:700,c:NO});if(rd)s+=t(x+41,768,'okundu',{f:FB,z:13,w:700});
+  }
+  /* lower panel: rows of R3, or the sorted variant */
+  if(rnd){
+    s+=box('low',56,800,728,244,'#FFFFFF',{s:'#B9B4A6'})+t(72,830,'Aynı tablo order_amount\'a göre sıralı yazılsaydı: yalnızca 1 region okunur',{f:FB,z:16,w:700,a:'start'});
+    for(let k=0;k<8;k++){const x=rx(k),h=SRT[k][1]>LIM;s+=box('',x,852,82,150,h?'#DFF3E4':'#E3E1DA',{r:6,s:h?INK:'#B9B4A6'})+t(x+41,876,'R'+(k+1),{f:FB,z:13,w:600,c:MUT})+t(x+41,900,'min '+SRT[k][0],{f:FM,z:13,w:600})+t(x+41,922,'max '+SRT[k][1],{f:FM,z:13,w:700,c:h?OK:NO})+(h?tick(x+39,956,1.1):cross(x+41,954,1.1))+t(x+41,990,h?'okunur':'I/O yok',{f:FB,z:13,w:700,c:h?OK:NO})}
+    s+=t(420,1030,'Veri ve sorgu aynı; fark yalnızca satırların diskteki sırası.',{f:FB,z:14,w:400,c:MUT});
+  }else{
+    s+=box('low',56,800,728,244,'#FFFFFF',{s:'#B9B4A6'})+t(72,828,'R3 içindeki satırlar (örnek)',{f:FB,z:15,w:700,a:'start'});
+    const cx=[72,176,280,404],cw=[104,104,124,136],hd=['order_id','order_date','customer_id','order_amount'],f=i>=7;
+    G.rows=[68,838,476,196];G.out=[596,838,176,196];
+    hd.forEach((h,c)=>{s+='<rect x="'+cx[c]+'" y="842" width="'+cw[c]+'" height="36" fill="'+(f&&c===2?'#F9CB62':'#E8EDF4')+'" stroke="'+INK+'" stroke-width="1"/>'+t(cx[c]+cw[c]/2,866,h,{f:FB,z:15,w:700})});
+    ROWS.forEach((r,n)=>{const ok=+r[3]>LIM;r.forEach((v,c)=>{const y=878+n*38,keep=f&&ok&&c===2,dim=f&&!(ok&&(c===2||c===3));
+      s+='<rect x="'+cx[c]+'" y="'+y+'" width="'+cw[c]+'" height="38" fill="'+(keep?'#DFF3E4':dim?'#EFEDE7':'#FFFFFF')+'" stroke="'+INK+'" stroke-width="1"/>'+t(cx[c]+cw[c]/2,y+25,v,{f:FM,z:15,w:keep?700:400,c:dim?'#8B8778':(f&&c===3?OK:NAVY)})})});
+    s+='<path d="M548 936 L590 936" stroke="'+INK+'" stroke-width="2.5" marker-end="url(#da)" opacity="'+(f?1:.3)+'"/>';
+    s+=box('',600,842,168,188,f?'#DFF3E4':'#F7F6F2',{s:f?INK:'#B9B4A6',d:f?'':'6 5'})+t(684,868,'Cell\'in sonucu',{f:FB,z:15,w:700,c:f?NAVY:MUT});
+    if(f)s+=t(684,906,'2093',{f:FM,z:18})+t(684,936,'6124',{f:FM,z:18})+t(684,976,'2 satır,',{f:FB,z:14,w:400,c:MUT})+t(684,998,'1 kolon',{f:FB,z:14,w:400,c:MUT});
+  }
+  /* cel02, cel03 */
+  [0,1].forEach(c=>{const y=458+c*310;s+=box('cel'+(c+2),820,y,260,290,'#D5EADF',{sw:2.5})+t(838,y+30,'cel0'+(c+2),{f:FB,z:20,a:'start'})+t(950,y+58,'aynı iş, aynı anda',{f:FB,z:15,w:400,c:MUT});
+    for(let k=0;k<8;k++){const x=838+(k%4)*58,yy=y+76+Math.floor(k/4)*72,h=rnd||MINI[c].includes(k),off=i>=5&&!h;
+      s+=box('',x,yy,50,62,off?'#E3E1DA':(i>=6&&h)?'#F6A93B':'#F9CB62',{r:4,s:off?'#B9B4A6':INK});if(i>=4)s+=h?tick(x+24,yy+32,.9):cross(x+25,yy+31,.9)}
+    s+=t(950,y+246,i>=7&&!rnd?'filtre + projection yapıldı':'8 region (örnek)',{f:FB,z:15,w:600,c:i>=7&&!rnd?OK:MUT})+t(950,y+270,i>=5?(rnd?'8 / 8 region okunur':'2 / 8 region okunur'):'',{f:FB,z:14,w:400,c:MUT})});
+  /* terminal */
+  s+='<rect x="1110" y="104" width="710" height="652" rx="16" fill="#0B1426"/><rect x="1110" y="104" width="710" height="46" rx="16" fill="#14213D"/><rect x="1110" y="134" width="710" height="16" fill="#14213D"/><circle cx="1138" cy="127" r="7" fill="#E5534B"/><circle cx="1160" cy="127" r="7" fill="#E09A00"/><circle cx="1182" cy="127" r="7" fill="#57AB5A"/>';
+  /* volume panel */
+  s+=box('vol',1110,776,710,282,'#FFFFFF',{s:'#D9D5C9',r:14});
+  const bar=(y,l,v,frac,col,on)=>t(1134,y,l,{f:FB,z:16,w:600,a:'start',c:on?NAVY:'#A8A498'})+'<rect x="1420" y="'+(y-18)+'" width="270" height="24" rx="5" fill="#ECEAE3"/>'+(on?'<rect x="1420" y="'+(y-18)+'" width="'+Math.max(4,270*frac)+'" height="24" rx="5" fill="'+col+'"/>':'')+t(1798,y,on?v:'–',{f:FB,z:18,w:700,a:'end',c:on?NAVY:'#A8A498'});
+  if(i===10){
+    s+=t(1134,810,'Aynı SQL, üç durum (örnek: 10 GB tablo)',{f:FB,z:18,a:'start'})+t(1540,846,'cell\'de okunan',{f:FB,z:15,w:600,c:MUT})+t(1720,846,'DB server\'a giden',{f:FB,z:15,w:600,c:MUT});
+    [['Smart Scan yok (block I/O)','10 GB','10 GB',NO,NO],['Smart Scan, storage index yok','10 GB','2 MB',NO,OK],['Smart Scan + storage index','2,5 GB','2 MB',OK,OK]].forEach((r,n)=>{const y=890+n*56;s+='<line x1="1134" y1="'+(y-32)+'" x2="1798" y2="'+(y-32)+'" stroke="#E4E1D8" stroke-width="1.5"/>'+t(1134,y,r[0],{f:FB,z:17,w:n===2?700:600,a:'start'})+t(1540,y,r[1],{z:24,c:r[3]})+t(1720,y,r[2],{z:24,c:r[4]})});
+  }else if(rnd){
+    s+=t(1134,810,'Storage index\'in kazancı veri sırasına bağlı',{f:FB,z:18,a:'start'});
+    s+=bar(866,'Dağınık veri: okunan','10 GB',1,NO,1)+bar(920,'Bu akıştaki veri: okunan','2,5 GB',.25,GOLD,1)+bar(974,'Sıralı veri: okunan','1,25 GB',.125,OK,1);
+    s+=t(1134,1030,'Üçünde de DB server\'a giden aynı: 2 MB.',{f:FB,z:15,w:400,c:MUT,a:'start'});
+  }else{
+    s+=t(1134,810,'Veri hacmi (örnek: 10 GB tablo)',{f:FB,z:18,a:'start'});
+    s+=bar(858,'Taranacak tablo','10 GB',1,'#7F8EA8',1)+bar(908,'Storage index ile elenen','7,5 GB',.75,NO,i>=5)+bar(958,'Flash / disk\'ten okunan','2,5 GB',.25,GOLD,i>=6)+bar(1008,'DB server\'a giden','2 MB',0,OK,i>=8);
+    s+=t(1134,1042,'Kazanç oranı veriye ve sorguya göre değişir.',{f:FB,z:14,w:400,c:MUT,a:'start'});
+  }
+  return s}
+const DOWN=['M905 356 L905 416 L420 416 L420 454','M905 356 L905 416 L950 416 L950 454','M905 356 L905 416 L810 416 L810 910 L818 910'];
+const UP=['M420 458 L420 416 L905 416 L905 360','M950 458 L950 416 L905 416','M820 910 L810 910 L810 416'];
+/* terminal lines: p=prompt+cmd, c=continuation, o=output, k=comment, b=blank */
+const ST=[
+ {t:'Smart Scan nedir?',l:['Klasik yolda storage block gönderir, filtrelemeyi DB server yapar. Smart Scan\'de filtre cell\'e gider, DB server\'a yalnızca gereken satır ve kolonlar döner.','Örnek: 10 GB\'lık orders tablosunda tutarı 20000\'den büyük siparişlerin müşterileri. Tablo üç cell\'e dağılmış.'],
+  hl:['sql'],tt:'DB server · ön koşullar',term:[
+  ['k','-- 1) Offload açık mı? (default TRUE)'],['p','SQL> SHOW PARAMETER cell_offload_processing'],['o','cell_offload_processing    boolean    TRUE'],['b',''],
+  ['k','-- 2) Disk group Smart Scan\'e uygun mu? (ASM instance)'],['p','SQL> SELECT g.name, a.value'],['c','  2  FROM v$asm_diskgroup g JOIN v$asm_attribute a'],['c','  3    ON a.group_number = g.group_number'],['c','  4  WHERE a.name = \'cell.smart_scan_capable\';'],['o','DATAC1    TRUE'],['o','RECOC1    TRUE'],['b',''],
+  ['k','-- Adımlar: plan, karar, iDB, storage index,'],['k','-- okuma, filtre, dönüş, ölçüm.']]},
+ {t:'SQL gelir, plan oluşur',l:['Client SQL\'i gönderir. Optimizer full scan seçerse planda TABLE ACCESS STORAGE FULL görünür; predicate storage() satırında yer alır.','STORAGE kelimesi offload\'un mümkün olduğunu gösterir, yapıldığını değil. Asıl karar çalışma anında verilir.'],
+  hl:['sql','opt'],p:['M360 198 L416 198'],tt:'DB server · SQL*Plus',term:[
+  ['p','SQL> SELECT customer_id FROM orders'],['c','  2  WHERE order_amount > 20000;'],['b',''],
+  ['p','SQL> SELECT * FROM TABLE('],['c','  2  DBMS_XPLAN.DISPLAY_CURSOR('],['c','  3  format => \'BASIC +PREDICATE\'));'],
+  ['o','| Id | Operation                 | Name   |'],['o','|  0 | SELECT STATEMENT          |        |'],['o','|* 1 |  TABLE ACCESS STORAGE FULL| ORDERS |'],['b',''],
+  ['o','1 - storage("ORDER_AMOUNT">20000)'],['o','    filter("ORDER_AMOUNT">20000)'],['b',''],['k','-- storage(): cell\'e gönderilebilen predicate'],['k','-- filter() : DB server\'ın uygulayacağı predicate']]},
+ {t:'Smart Scan kararı',l:['Smart Scan için full scan\'in direct path read ile yapılması gerekir: veri buffer cache\'e değil, doğrudan session\'ın PGA\'sına gelir.','Oracle bu kararı segment boyutu, buffer cache boyutu ve cache\'teki block\'lara bakarak çalışma anında verir.'],
+  hl:['opt','idb'],p:['M730 220 L740 220 L740 309 L746 309'],no:'bc',tt:'DB server · karar',term:[
+  ['k','-- Smart Scan için gerekenler:'],['o','full table scan / index fast full scan'],['o','direct path read (büyük segment ya da parallel query)'],['o','segment Exadata grid disk\'lerinde'],['b',''],
+  ['k','-- Sık görülen engeller:'],['o','index range scan, küçük tablo'],['o','cell\'e gönderilemeyen fonksiyonlar'],['b',''],
+  ['k','-- Hangi fonksiyonlar offload edilebilir?'],['p','SQL> SELECT DISTINCT name FROM v$sqlfn_metadata'],['c','  2  WHERE offloadable = \'YES\' ORDER BY name;'],['b',''],
+  ['k','-- Segment boyutu'],['p','SQL> SELECT bytes/1024/1024/1024 AS gb'],['c','  2  FROM user_segments'],['c','  3  WHERE segment_name = \'ORDERS\';']]},
+ {t:'iDB komutu cell\'lere gider',l:['LIBCELL, predicate\'i (order_amount > 20000), istenen kolonu (customer_id) ve okunacak extent\'leri iDB mesajlarına koyar.','İstek, tablonun verisini tutan tüm cell\'lere paralel gider. Her cell kendi disk\'lerindeki parçadan sorumludur.'],
+  hl:['idb','net'],p:DOWN,lb:[640,422,'predicate + kolon + extent listesi'],tt:'DB server · iDB',term:[
+  ['k','-- Mesajın içeriği (kavramsal):'],['o','predicate   order_amount > 20000'],['o','kolonlar    customer_id'],['o','nereden     bu cell\'deki orders extent\'leri'],['o','kim için    database, consumer group (IORM)'],['b',''],
+  ['k','-- DB server\'ın gördüğü cell\'ler'],['p','SQL> SELECT cell_path FROM v$cell;'],['o','192.168.10.5;192.168.10.6'],['o','192.168.10.7;192.168.10.8'],['o','192.168.10.9;192.168.10.10'],['b',''],
+  ['k','-- Klasik block I/O\'da ise istek yalnızca'],['k','-- "şu block\'ları gönder" demektir.']]},
+ {t:'Storage index\'e bakılır',l:['Cell disk\'e gitmeden önce memory\'deki storage index\'i okur. Her 1 MB region için kolonların min ve max değerleri burada tutulur.','max 20000\'i geçmiyorsa o region\'da aranan satır olamaz. Yalnızca R3 (max 27500) ve R6 (max 64000) aday kalır.'],
+  hl:['si'],tt:'cel01 · storage index mantığı',term:[
+  ['k','-- WHERE order_amount > 20000'],['o','R1  max  4800   > 20000 ?  hayır  atla'],['o','R2  max  9500   > 20000 ?  hayır  atla'],['o','R3  max 27500   > 20000 ?  evet   oku'],['o','R4  max 19900   > 20000 ?  hayır  atla'],['o','R5  max 12000   > 20000 ?  hayır  atla'],['o','R6  max 64000   > 20000 ?  evet   oku'],['o','R7  max  7400   > 20000 ?  hayır  atla'],['o','R8  max 15600   > 20000 ?  hayır  atla'],['b',''],
+  ['k','-- DBA yaratmaz, yönetmez: CREATE komutu yoktur.'],['k','-- Cell, Smart Scan sırasında kendisi oluşturur;'],['k','-- bu yüzden ilk tarama kazanç sağlamayabilir.'],['b',''],['k','-- B-tree index\'in tersi: satırın nerede olduğunu'],['k','-- değil, nerede olamayacağını söyler.']]},
+ {t:'Elenen region\'lar için I/O yapılmaz',l:['8 region\'dan 6\'sı hiç okunmaz. Kazanç sadece network\'te değil, Flash ve disk I/O\'sunda da oluşur: 10 GB\'ın 7,5 GB\'ı atlanır.','Storage index\'in farkı budur: Smart Scan veriyi okuduktan sonra filtreler, storage index okumayı baştan engeller.'],
+  hl:['r0','r1','r3','r4','r6','r7'],red:1,tt:'DB server · kazancı görmek',term:[
+  ['k','-- Sorgudan sonra, aynı session\'da'],['p','SQL> SELECT n.name, s.value/1024/1024 AS mb'],['c','  2  FROM v$mystat s JOIN v$statname n'],['c','  3    ON n.statistic# = s.statistic#'],['c','  4  WHERE n.name ='],['c','  5   \'cell physical IO bytes saved by storage index\';'],['b',''],
+  ['o','NAME                                             MB'],['o','cell physical IO bytes saved by storage index  7680'],['b',''],
+  ['k','-- 7680 MB = 7,5 GB. Değer session boyunca birikir;'],['k','-- tek sorgu için önce / sonra farkını alın.'],['b',''],
+  ['k','-- 0 görürseniz: index henüz oluşmamış olabilir ya da'],['k','-- veri bu kolona göre dağınıktır (son adım).']]},
+ {t:'Kalan region\'lar okunur',l:['CELLSRV yalnızca R3 ve R6\'yı okur. Veri Flash Cache\'te varsa oradan, yoksa disk\'ten gelir; sıralamayı IORM yönetir.','Üç cell aynı anda çalışır. DB server bu sırada "cell smart table scan" wait event\'inde bekler.'],
+  hl:['r2','r5','cel2','cel3'],tt:'DB server · wait event',term:[
+  ['p','SQL> SELECT event, total_waits'],['c','  2  FROM v$session_event'],['c','  3  WHERE sid = SYS_CONTEXT(\'USERENV\',\'SID\')'],['c','  4    AND event LIKE \'cell%\';'],['b',''],
+  ['o','EVENT                              TOTAL_WAITS'],['o','cell smart table scan                      412'],['b',''],
+  ['k','-- Event adı ne olduğunu söyler:'],['o','cell smart table scan             Smart Scan'],['o','cell smart index scan             index fast full scan'],['o','cell multiblock physical read     klasik full scan'],['o','cell single block physical read   index ile okuma']]},
+ {t:'Cell\'de filtre ve projection',l:['Predicate filtering satırları eler: R3\'te 27500 ve 22300 kalır. Min/max "olabilir" der, kesin sonucu bu satır kontrolü verir.','Column projection yalnızca customer_id\'yi bırakır. Join\'lerde Bloom filter da burada uygulanabilir.'],
+  hl:['rows','out'],tt:'cel01 · Smart Scan içinde',term:[
+  ['k','-- Okunan her block için sırayla (kavramsal):'],['o','1  gerekiyorsa decrypt / decompress (TDE, HCC)'],['o','2  satır filtresi   order_amount > 20000'],['o','3  kolon seçimi     customer_id'],['o','4  sonuç mesajı'],['b',''],
+  ['k','-- R3 örneği'],['o','18000   elendi'],['o','27500   customer_id 2093'],['o','19200   elendi'],['o','22300   customer_id 6124'],['b',''],
+  ['k','-- order_id ve order_date DB server\'a hiç gitmez.'],['k','-- Commit durumu belirsiz block\'lar ise olduğu gibi'],['k','-- DB server\'a yollanır; read consistency orada kurulur.']]},
+ {t:'2 MB DB server\'a döner',l:['Cell\'ler tam block değil, sadece eşleşen satırların istenen kolonunu yollar. 10 GB\'lık taramadan network\'e çıkan 2 MB.','Sonuç PGA\'ya yazılır, buffer cache\'e girmez: bunlar block olmadığı için başka session\'lar tarafından yeniden kullanılamaz.'],
+  hl:['net','pga'],p:UP.concat(['M905 262 L905 246']),lb:[640,422,'satır ve kolonlar: 2 MB'],no:'bc',tt:'DB server · network\'ten geçen',term:[
+  ['p','SQL> SELECT n.name, s.value/1024/1024 AS mb'],['c','  2  FROM v$mystat s JOIN v$statname n'],['c','  3    ON n.statistic# = s.statistic#'],['c','  4  WHERE n.name = \'cell physical IO interconnect\''],['c','  5     || \' bytes returned by smart scan\';'],['b',''],
+  ['o','NAME                                          MB'],['o','cell physical IO interconnect bytes'],['o','  returned by smart scan                       2'],['b',''],
+  ['k','-- Klasik full scan\'de aynı sorgu için'],['k','-- 10 GB block network\'ten geçerdi.']]},
+ {t:'Sonuç birleşir, client\'a gider',l:['DB server üç cell\'den gelen parçaları tek result set\'te toplar. Varsa sort, group by ve join\'in kalan işi burada yapılır.','Client açısından hiçbir şey değişmez: aynı SQL, aynı sonuç. Uygulamada değişiklik gerekmez.'],
+  hl:['pga','res'],p:['M770 242 L770 252 L380 252 L380 310 L350 310'],tt:'DB server · SQL*Plus',term:[
+  ['p','SQL> SELECT customer_id FROM orders'],['c','  2  WHERE order_amount > 20000;'],['b',''],['o','CUSTOMER_ID'],['o','-----------'],['o','       2093'],['o','       6124'],['o','       ...'],['b',''],
+  ['k','-- Cell\'de yapılan:       filtre, projection'],['k','-- DB server\'da yapılan:  birleştirme, sort,'],['k','--                        group by, sonucu döndürme']]},
+ {t:'Ölçüm: ne kazandık?',l:['Smart Scan network trafiğini ve DB server CPU\'sunu azaltır. Storage index ise cell\'deki I/O\'yu da düşürür: 10 GB yerine 2,5 GB okunur.','Farkı kendiniz görmek için aynı sorguyu bir kez offload kapalı, bir kez açık çalıştırıp istatistikleri karşılaştırın.'],
+  hl:['vol'],tt:'DB server · karşılaştırma',term:[
+  ['k','-- Offload kapalı (yalnızca bu session, test için)'],['p','SQL> ALTER SESSION SET cell_offload_processing=FALSE;'],['k','-- sorguyu çalıştır, sonra tekrar aç:'],['p','SQL> ALTER SESSION SET cell_offload_processing=TRUE;'],['b',''],
+  ['k','-- SQL bazında'],['p','SQL> SELECT io_cell_offload_eligible_bytes/1048576 elig,'],['c','  2         io_interconnect_bytes/1048576 net'],['c','  3  FROM v$sql WHERE sql_id = \'&sql_id\';'],['b',''],['o','      ELIG        NET'],['o','     10240          2'],['b',''],
+  ['k','-- elig > 0: Smart Scan kullanıldı'],['k','-- net, elig\'e göre ne kadar küçükse kazanç o kadar büyük']]},
+ {t:'Storage index ne zaman işe yarar?',l:['Büyük siparişler tabloya dağılmışsa her region\'ın max değeri 20000\'i geçer ve hiçbir region elenemez. Smart Scan yine çalışır, I/O azalmaz.','Satırlar filtre kolonuna göre sıralı yazılırsa min/max aralıkları daralır ve region\'ların çoğu elenir.'],
+  hl:['si','low'],rnd:1,tt:'DB server · veriyi sıralı yazmak',term:[
+  ['k','-- Attribute clustering (12.1+): sırayı tabloya tanımla'],['p','SQL> ALTER TABLE orders ADD CLUSTERING'],['c','  2  BY LINEAR ORDER (order_amount)'],['c','  3  WITHOUT MATERIALIZED ZONEMAP;'],['b',''],
+  ['k','-- Mevcut veriyi yeniden yaz (12.2+ ONLINE)'],['p','SQL> ALTER TABLE orders MOVE ONLINE;'],['b',''],
+  ['k','-- Sonraki direct path load\'larda sıra korunur;'],['k','-- normal INSERT\'lerde korunmaz.'],['b',''],
+  ['k','-- Tarih kolonu çoğu tabloda doğal olarak sıralıdır;'],['k','-- storage index orada ek iş yapmadan etkilidir.'],['b',''],
+  ['k','-- Tabloyu tek kolona göre sıralayabilirsiniz:'],['k','-- en sık filtrelenen kolonu seçin.']]}
+];
+function term(st){let s=t(1206,133,st.tt,{f:FB,z:15,w:600,c:'#C9D3E3',a:'start'});let y=190;
+  st.term.forEach(l=>{const k=l[0],x=1136;
+    if(k==='b'){y+=15;return}
+    if(k==='p'){const m=/^(CellCLI> |SQL> |\$ )(.*)$/.exec(l[1]);s+='<text x="'+x+'" y="'+y+'" font-family="'+FM+'" font-size="18" xml:space="preserve"><tspan fill="#E09A00" font-weight="700">'+esc(m[1])+'</tspan><tspan fill="#FFFFFF" font-weight="600">'+esc(m[2])+'</tspan></text>'}
+    else if(k==='c')s+=t(x,y,l[1],{f:FM,z:18,w:600,c:'#FFFFFF',a:'start'});
+    else if(k==='k')s+=t(x,y,l[1],{f:FM,z:16,w:400,c:'#93A1BA',a:'start',st:1});
+    else s+=t(x,y,l[1],{f:FM,z:17,w:400,c:'#9FE0C0',a:'start'});
+    y+=32});return s}
+function svg(i){const st=ST[i];
+  let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Adım '+i+': '+esc(st.t)+'"><defs><marker id="da" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2B2B2B"/></marker><marker id="ga" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="'+GOLD+'"/></marker></defs>'+scene(i);
+  (st.hl||[]).forEach(id=>{const g=G[id];s+='<rect x="'+(g[0]-3)+'" y="'+(g[1]-3)+'" width="'+(g[2]+6)+'" height="'+(g[3]+6)+'" rx="10" fill="none" stroke="'+(st.red?NO:GOLD)+'" stroke-width="5"/>'});
+  if(st.no){const g=G[st.no];s+=cross(g[0]+g[2]-34,g[1]+32,1.5)}
+  (st.p||[]).forEach(d=>{s+='<path d="'+d+'" fill="none" stroke="'+GOLD+'" stroke-width="6" stroke-dasharray="14 8" stroke-linejoin="round" marker-end="url(#ga)"/>'});
+  if(st.lb)s+='<rect x="'+(st.lb[0]-160)+'" y="'+(st.lb[1]-21)+'" width="320" height="30" rx="15" fill="'+GOLD+'"/>'+t(st.lb[0],st.lb[1],st.lb[2],{f:FB,z:16,w:700});
+  s+=term(st);
+  s+='<rect x="0" y="1086" width="'+W+'" height="'+(H-1086)+'" fill="'+NAVY+'"/><rect x="72" y="1124" width="92" height="92" rx="46" fill="'+GOLD+'"/>'+t(118,1186,String(i),{z:44});
+  s+=t(196,1140,st.t,{z:30,c:'#FFFFFF',a:'start'})+t(196,1182,st.l[0],{f:FB,z:19,w:400,c:'#C9D3E3',a:'start'})+t(196,1214,st.l[1],{f:FB,z:19,w:400,c:'#C9D3E3',a:'start'});
+  return s+'</svg>'}
+const stage=document.getElementById('scan-stage'),art=document.getElementById('scan-art'),count=document.getElementById('scan-count'),prev=document.getElementById('scan-prev'),next=document.getElementById('scan-next');
+let cur=0;const N=ST.length;
+function show(i){cur=Math.max(0,Math.min(N-1,i));art.innerHTML=svg(cur);count.textContent=cur+'/'+(N-1);prev.disabled=cur===0;next.disabled=cur===N-1;
+  if(location.hash!=='#scan-'+cur)history.replaceState(null,'','#scan-'+cur)}
+prev.onclick=e=>{e.stopPropagation();show(cur-1)};next.onclick=e=>{e.stopPropagation();show(cur+1)};document.getElementById('scan-nav').onclick=e=>e.stopPropagation();
+/* clicks on the terminal panel select text instead of advancing */
+stage.onclick=e=>{if(window.getSelection().toString())return;show(e.shiftKey?cur-1:cur+1)};
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();show(cur+1)}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();show(cur-1)}
+  else if(e.key==='Home')show(0);else if(e.key==='End')show(N-1)});
+function route(){const m=/^#scan-(\d+)$/.exec(location.hash);show(m?+m[1]:cur)}
+window.addEventListener('hashchange',route);route();
+})();
+</script>
+</body></html>
