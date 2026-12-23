@@ -1,0 +1,266 @@
+Exadata Smart Scan ve Storage Index: bir SQL adım adım
+Komutlar (smart-scan-flow.html akışındaki sırayla)
+Canlı akış: https://burakuysal8.github.io/exadata/smart-scan-flow.html
+
+Notlar:
+  - "SQL>" satırları DB server'da çalışır; disk group sorgusu ASM instance içindir.
+  - Çıktılar ve değerler (boyutlar, IP'ler, MB) örnektir; veri ve kuruluma göre değişir.
+
+========================================================================
+0 · Smart Scan nedir?   [DB server · ön koşullar]
+========================================================================
+# Klasik yolda storage block gönderir, filtrelemeyi DB server yapar. Smart Scan'de filtre cell'e gider, DB server'a yalnızca gereken satır ve kolonlar döner.
+# Örnek: 10 GB'lık orders tablosunda tutarı 20000'den büyük siparişlerin müşterileri. Tablo üç cell'e dağılmış.
+
+-- 1) Offload açık mı? (default TRUE)
+SQL> SHOW PARAMETER cell_offload_processing
+    | cell_offload_processing    boolean    TRUE
+
+-- 2) Disk group Smart Scan'e uygun mu? (ASM instance)
+SQL> SELECT g.name, a.value
+     FROM v$asm_diskgroup g JOIN v$asm_attribute a
+       ON a.group_number = g.group_number
+     WHERE a.name = 'cell.smart_scan_capable';
+    | DATAC1    TRUE
+    | RECOC1    TRUE
+
+-- Adımlar: plan, karar, iDB, storage index,
+-- okuma, filtre, dönüş, ölçüm.
+
+========================================================================
+1 · SQL gelir, plan oluşur   [DB server · SQL*Plus]
+========================================================================
+# Client SQL'i gönderir. Optimizer full scan seçerse planda TABLE ACCESS STORAGE FULL görünür; predicate storage() satırında yer alır.
+# STORAGE kelimesi offload'un mümkün olduğunu gösterir, yapıldığını değil. Asıl karar çalışma anında verilir.
+
+SQL> SELECT customer_id FROM orders
+     WHERE order_amount > 20000;
+
+SQL> SELECT * FROM TABLE(
+     DBMS_XPLAN.DISPLAY_CURSOR(
+     format => 'BASIC +PREDICATE'));
+    | | Id | Operation                 | Name   |
+    | |  0 | SELECT STATEMENT          |        |
+    | |* 1 |  TABLE ACCESS STORAGE FULL| ORDERS |
+
+    | 1 - storage("ORDER_AMOUNT">20000)
+    | filter("ORDER_AMOUNT">20000)
+
+-- storage(): cell'e gönderilebilen predicate
+-- filter() : DB server'ın uygulayacağı predicate
+
+========================================================================
+2 · Smart Scan kararı   [DB server · karar]
+========================================================================
+# Smart Scan için full scan'in direct path read ile yapılması gerekir: veri buffer cache'e değil, doğrudan session'ın PGA'sına gelir.
+# Oracle bu kararı segment boyutu, buffer cache boyutu ve cache'teki block'lara bakarak çalışma anında verir.
+
+-- Smart Scan için gerekenler:
+    | full table scan / index fast full scan
+    | direct path read (büyük segment ya da parallel query)
+    | segment Exadata grid disk'lerinde
+
+-- Sık görülen engeller:
+    | index range scan, küçük tablo
+    | cell'e gönderilemeyen fonksiyonlar
+
+-- Hangi fonksiyonlar offload edilebilir?
+SQL> SELECT DISTINCT name FROM v$sqlfn_metadata
+     WHERE offloadable = 'YES' ORDER BY name;
+
+-- Segment boyutu
+SQL> SELECT bytes/1024/1024/1024 AS gb
+     FROM user_segments
+     WHERE segment_name = 'ORDERS';
+
+========================================================================
+3 · iDB komutu cell'lere gider   [DB server · iDB]
+========================================================================
+# LIBCELL, predicate'i (order_amount > 20000), istenen kolonu (customer_id) ve okunacak extent'leri iDB mesajlarına koyar.
+# İstek, tablonun verisini tutan tüm cell'lere paralel gider. Her cell kendi disk'lerindeki parçadan sorumludur.
+
+-- Mesajın içeriği (kavramsal):
+    | predicate   order_amount > 20000
+    | kolonlar    customer_id
+    | nereden     bu cell'deki orders extent'leri
+    | kim için    database, consumer group (IORM)
+
+-- DB server'ın gördüğü cell'ler
+SQL> SELECT cell_path FROM v$cell;
+    | 192.168.10.5;192.168.10.6
+    | 192.168.10.7;192.168.10.8
+    | 192.168.10.9;192.168.10.10
+
+-- Klasik block I/O'da ise istek yalnızca
+-- "şu block'ları gönder" demektir.
+
+========================================================================
+4 · Storage index'e bakılır   [cel01 · storage index mantığı]
+========================================================================
+# Cell disk'e gitmeden önce memory'deki storage index'i okur. Her 1 MB region için kolonların min ve max değerleri burada tutulur.
+# max 20000'i geçmiyorsa o region'da aranan satır olamaz. Yalnızca R3 (max 27500) ve R6 (max 64000) aday kalır.
+
+-- WHERE order_amount > 20000
+    | R1  max  4800   > 20000 ?  hayır  atla
+    | R2  max  9500   > 20000 ?  hayır  atla
+    | R3  max 27500   > 20000 ?  evet   oku
+    | R4  max 19900   > 20000 ?  hayır  atla
+    | R5  max 12000   > 20000 ?  hayır  atla
+    | R6  max 64000   > 20000 ?  evet   oku
+    | R7  max  7400   > 20000 ?  hayır  atla
+    | R8  max 15600   > 20000 ?  hayır  atla
+
+-- DBA yaratmaz, yönetmez: CREATE komutu yoktur.
+-- Cell, Smart Scan sırasında kendisi oluşturur;
+-- bu yüzden ilk tarama kazanç sağlamayabilir.
+
+-- B-tree index'in tersi: satırın nerede olduğunu
+-- değil, nerede olamayacağını söyler.
+
+========================================================================
+5 · Elenen region'lar için I/O yapılmaz   [DB server · kazancı görmek]
+========================================================================
+# 8 region'dan 6'sı hiç okunmaz. Kazanç sadece network'te değil, Flash ve disk I/O'sunda da oluşur: 10 GB'ın 7,5 GB'ı atlanır.
+# Storage index'in farkı budur: Smart Scan veriyi okuduktan sonra filtreler, storage index okumayı baştan engeller.
+
+-- Sorgudan sonra, aynı session'da
+SQL> SELECT n.name, s.value/1024/1024 AS mb
+     FROM v$mystat s JOIN v$statname n
+       ON n.statistic# = s.statistic#
+     WHERE n.name =
+      'cell physical IO bytes saved by storage index';
+
+    | NAME                                             MB
+    | cell physical IO bytes saved by storage index  7680
+
+-- 7680 MB = 7,5 GB. Değer session boyunca birikir;
+-- tek sorgu için önce / sonra farkını alın.
+
+-- 0 görürseniz: index henüz oluşmamış olabilir ya da
+-- veri bu kolona göre dağınıktır (son adım).
+
+========================================================================
+6 · Kalan region'lar okunur   [DB server · wait event]
+========================================================================
+# CELLSRV yalnızca R3 ve R6'yı okur. Veri Flash Cache'te varsa oradan, yoksa disk'ten gelir; sıralamayı IORM yönetir.
+# Üç cell aynı anda çalışır. DB server bu sırada "cell smart table scan" wait event'inde bekler.
+
+SQL> SELECT event, total_waits
+     FROM v$session_event
+     WHERE sid = SYS_CONTEXT('USERENV','SID')
+       AND event LIKE 'cell%';
+
+    | EVENT                              TOTAL_WAITS
+    | cell smart table scan                      412
+
+-- Event adı ne olduğunu söyler:
+    | cell smart table scan             Smart Scan
+    | cell smart index scan             index fast full scan
+    | cell multiblock physical read     klasik full scan
+    | cell single block physical read   index ile okuma
+
+========================================================================
+7 · Cell'de filtre ve projection   [cel01 · Smart Scan içinde]
+========================================================================
+# Predicate filtering satırları eler: R3'te 27500 ve 22300 kalır. Min/max "olabilir" der, kesin sonucu bu satır kontrolü verir.
+# Column projection yalnızca customer_id'yi bırakır. Join'lerde Bloom filter da burada uygulanabilir.
+
+-- Okunan her block için sırayla (kavramsal):
+    | 1  gerekiyorsa decrypt / decompress (TDE, HCC)
+    | 2  satır filtresi   order_amount > 20000
+    | 3  kolon seçimi     customer_id
+    | 4  sonuç mesajı
+
+-- R3 örneği
+    | 18000   elendi
+    | 27500   customer_id 2093
+    | 19200   elendi
+    | 22300   customer_id 6124
+
+-- order_id ve order_date DB server'a hiç gitmez.
+-- Commit durumu belirsiz block'lar ise olduğu gibi
+-- DB server'a yollanır; read consistency orada kurulur.
+
+========================================================================
+8 · 2 MB DB server'a döner   [DB server · network'ten geçen]
+========================================================================
+# Cell'ler tam block değil, sadece eşleşen satırların istenen kolonunu yollar. 10 GB'lık taramadan network'e çıkan 2 MB.
+# Sonuç PGA'ya yazılır, buffer cache'e girmez: bunlar block olmadığı için başka session'lar tarafından yeniden kullanılamaz.
+
+SQL> SELECT n.name, s.value/1024/1024 AS mb
+     FROM v$mystat s JOIN v$statname n
+       ON n.statistic# = s.statistic#
+     WHERE n.name = 'cell physical IO interconnect'
+        || ' bytes returned by smart scan';
+
+    | NAME                                          MB
+    | cell physical IO interconnect bytes
+    | returned by smart scan                       2
+
+-- Klasik full scan'de aynı sorgu için
+-- 10 GB block network'ten geçerdi.
+
+========================================================================
+9 · Sonuç birleşir, client'a gider   [DB server · SQL*Plus]
+========================================================================
+# DB server üç cell'den gelen parçaları tek result set'te toplar. Varsa sort, group by ve join'in kalan işi burada yapılır.
+# Client açısından hiçbir şey değişmez: aynı SQL, aynı sonuç. Uygulamada değişiklik gerekmez.
+
+SQL> SELECT customer_id FROM orders
+     WHERE order_amount > 20000;
+
+    | CUSTOMER_ID
+    | -----------
+    | 2093
+    | 6124
+    | ...
+
+-- Cell'de yapılan:       filtre, projection
+-- DB server'da yapılan:  birleştirme, sort,
+--                        group by, sonucu döndürme
+
+========================================================================
+10 · Ölçüm: ne kazandık?   [DB server · karşılaştırma]
+========================================================================
+# Smart Scan network trafiğini ve DB server CPU'sunu azaltır. Storage index ise cell'deki I/O'yu da düşürür: 10 GB yerine 2,5 GB okunur.
+# Farkı kendiniz görmek için aynı sorguyu bir kez offload kapalı, bir kez açık çalıştırıp istatistikleri karşılaştırın.
+
+-- Offload kapalı (yalnızca bu session, test için)
+SQL> ALTER SESSION SET cell_offload_processing=FALSE;
+-- sorguyu çalıştır, sonra tekrar aç:
+SQL> ALTER SESSION SET cell_offload_processing=TRUE;
+
+-- SQL bazında
+SQL> SELECT io_cell_offload_eligible_bytes/1048576 elig,
+            io_interconnect_bytes/1048576 net
+     FROM v$sql WHERE sql_id = '&sql_id';
+
+    | ELIG        NET
+    | 10240          2
+
+-- elig > 0: Smart Scan kullanıldı
+-- net, elig'e göre ne kadar küçükse kazanç o kadar büyük
+
+========================================================================
+11 · Storage index ne zaman işe yarar?   [DB server · veriyi sıralı yazmak]
+========================================================================
+# Büyük siparişler tabloya dağılmışsa her region'ın max değeri 20000'i geçer ve hiçbir region elenemez. Smart Scan yine çalışır, I/O azalmaz.
+# Satırlar filtre kolonuna göre sıralı yazılırsa min/max aralıkları daralır ve region'ların çoğu elenir.
+
+-- Attribute clustering (12.1+): sırayı tabloya tanımla
+SQL> ALTER TABLE orders ADD CLUSTERING
+     BY LINEAR ORDER (order_amount)
+     WITHOUT MATERIALIZED ZONEMAP;
+
+-- Mevcut veriyi yeniden yaz (12.2+ ONLINE)
+SQL> ALTER TABLE orders MOVE ONLINE;
+
+-- Sonraki direct path load'larda sıra korunur;
+-- normal INSERT'lerde korunmaz.
+
+-- Tarih kolonu çoğu tabloda doğal olarak sıralıdır;
+-- storage index orada ek iş yapmadan etkilidir.
+
+-- Tabloyu tek kolona göre sıralayabilirsiniz:
+-- en sık filtrelenen kolonu seçin.
+
