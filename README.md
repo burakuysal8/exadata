@@ -11,4 +11,4 @@ Oracle Exadata Eğitimi için dökümanlar
 - `smart-scan-flow.html`: Bir SQL'in Smart Scan ile adım adım çalışması ve storage index'in etkisi (plan, iDB, region eleme, filtre / projection, ölçüm, veri sırası). Adım linkleri `#scan-0` … `#scan-11`.
 - `smart-scan-commands.txt`: Smart Scan akışındaki komutlar, düz metin.
 - `smart-scan-report.sql`: hangi SQL'ler Smart Scan'den faydalandı, hangileri index kullandı, hangileri full scan yapıp offload olmadı (HTML rapor, ek lisans gerekmez).
-- `smart-scan-report-awr.sql`: aynı raporun AWR geçmişiyle olanı (Diagnostics ve Tuning Pack lisansı gerekir).
+- `smart-scan-report-awr.sql`: aynı 10 bölümlü raporun AWR geçmişiyle olanı (Diagnostics ve Tuning Pack lisansı gerekir).
