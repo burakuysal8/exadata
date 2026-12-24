@@ -205,10 +205,27 @@ WHERE  s.elig_gb = 0 AND p.fs = 1
 ORDER BY s.read_gb DESC
 ) WHERE ROWNUM <= 25;
 PROMPT <h2>10. Index yerine Smart Scan ile hizlanabilecek 25 aday SQL</h2>
-PROMPT <p>On elemedir, kanit degildir. est_scan_s: tabloyu bastan sona taramanin tahmini suresi (varsayilan 5 GB/s, script icinde degistirilebilir). gets_pct_of_table yuksekse index ile tablonun buyuk kismi okunuyordur. total_scan_tb cok yuksekse SQL sik calisiyordur, index kalsin.</p>
+PROMPT <p>On elemedir, kanit degildir. est_scan_s: tabloyu bastan sona taramanin tahmini suresi. gets_pct_of_table yuksekse index ile tablonun buyuk kismi okunuyordur. total_scan_tb cok yuksekse SQL sik calisiyordur, index kalsin.</p>
 PROMPT <p>Karar vermeden once SQL'i FULL hint ile test edin. 5. ve 6. bolumde Smart Scan kazanci %0 gorunuyorsa once onun nedenini bulun.</p>
+PROMPT <p>Tarama hizi, bu sistemde daha once Smart Scan yapmis SQL'lerin okudugu veri ve suresinden hesaplanir (ortanca). En az 3 ornek yoksa 5 GB/s varsayilir. Sureye join ve sort da girdigi icin olculen hiz genelde gercek hizin altinda kalir, liste temkinli olur.</p>
 with r as (
-  select 5 as gbs from dual   -- cell tarama hizi (GB/s): kendi olctugunuz degeri yazin
+  select case when count(*) >= 3 then median(rate) else 5 end as gbs, count(*) as sample_sql
+  from  (select sql_id,
+                sum(io_cell_offload_eligible_bytes)/power(1024,3) / nullif(sum(elapsed_time)/1e6,0) as rate
+         from   gv$sql
+         group  by sql_id
+         having sum(io_cell_offload_eligible_bytes) >= power(1024,3) * greatest(sum(executions),1))
+)
+select round(gbs,2) as scan_gb_per_s, sample_sql,
+       case when sample_sql >= 3 then 'MEASURED: median of past Smart Scan SQL' else 'DEFAULT: not enough Smart Scan history' end as source
+from   r;
+with r as (
+  select case when count(*) >= 3 then median(rate) else 5 end as gbs, count(*) as sample_sql
+  from  (select sql_id,
+                sum(io_cell_offload_eligible_bytes)/power(1024,3) / nullif(sum(elapsed_time)/1e6,0) as rate
+         from   gv$sql
+         group  by sql_id
+         having sum(io_cell_offload_eligible_bytes) >= power(1024,3) * greatest(sum(executions),1))
 ),
 p as (
   select distinct sql_id, plan_hash_value, object_owner, object_name
