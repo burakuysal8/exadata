@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exadata storage katmanları: PMEM, Flash, Disk ve RDMA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#ECEAE3;color:#14213D;font:16px/1.55 Inter,Arial,sans-serif}
+header.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:12px;padding:0 max(2vw,10px);background:#14213D;color:#F7F6F2}
+header.top b{font:700 17px Space Grotesk,Arial,sans-serif;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top span{font-size:13px;color:#C9D3E3;white-space:nowrap}
+#tier{display:grid;place-items:center;min-height:calc(100vh - 56px)}
+.stage{position:relative;width:min(100vw,calc((100vh - 56px) * 1860 / 1260));background:#F7F6F2;cursor:pointer;user-select:text}
+.stage svg{display:block;width:100%;height:auto}
+.nav{position:absolute;right:3.6%;bottom:3.2%;display:flex;align-items:center;gap:8px;padding:8px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25)}
+.nav button{width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:#F7F6F2;font:700 22px/1 Space Grotesk,Arial,sans-serif;cursor:pointer;display:grid;place-items:center}
+.nav button:hover:not(:disabled){background:rgba(255,255,255,.14)}
+.nav button:disabled{opacity:.3;cursor:default}
+.nav button:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
+.nav .count{min-width:36px;color:#F7F6F2;font:600 13px Inter,Arial,sans-serif;text-align:center}
+@media(max-width:640px){header.top span{display:none}}
+</style></head><body>
+<header class="top"><b>Exadata storage katmanları: PMEM, Flash, Disk</b><span>Tıkla veya → : sonraki adım · Shift+tık veya ← : önceki</span></header>
+<section id="tier"><div class="stage" id="tier-stage" title="Tıkla: sonraki adım · Shift+tık: önceki"><div id="tier-art"></div>
+<div class="nav" id="tier-nav"><button id="tier-prev" aria-label="Önceki adım">‹</button><div class="count" id="tier-count">0/13</div><button id="tier-next" aria-label="Sonraki adım">›</button></div></div>
+</section>
+<script>
+(function(){
+/* Exadata storage tiers: compute server, RoCE, storage server, PMEM (hot), flash (warm), disk (cold) and the RDMA path */
+const W=1860,H=1260,NAVY='#14213D',GOLD='#E09A00',MUT='#4A5568',PAPER='#F7F6F2',INK='#2B2B2B',OK='#1E7B45',NO='#C0392B',RD='#B5532A';
+const FT='Space Grotesk, Arial, sans-serif',FB='Inter, Arial, sans-serif',FM='JetBrains Mono, Consolas, monospace';
+const G={};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function t(x,y,s,o){o=o||{};return '<text x="'+x+'" y="'+y+'" font-family="'+(o.f||FT)+'" font-size="'+(o.z||20)+'" font-weight="'+(o.w||700)+'" fill="'+(o.c||NAVY)+'" text-anchor="'+(o.a||'middle')+'"'+(o.st?' font-style="italic"':'')+' xml:space="preserve">'+esc(s)+'</text>'}
+function box(id,x,y,w,h,fill,o){o=o||{};if(id)G[id]=[x,y,w,h];return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(o.r===undefined?8:o.r)+'" fill="'+fill+'" stroke="'+(o.s||INK)+'" stroke-width="'+(o.sw||1.8)+'"'+(o.op?' opacity="'+o.op+'"':'')+(o.d?' stroke-dasharray="'+o.d+'"':'')+'/>'}
+const tick=(x,y,k)=>'<path d="M'+(x-11*k)+' '+y+' l'+8*k+' '+9*k+' l'+15*k+' '+(-19*k)+'" stroke="'+OK+'" stroke-width="'+5*k+'" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+const cross=(x,y,k)=>'<path d="M'+(x-9*k)+' '+(y-9*k)+' l'+18*k+' '+18*k+' m0 '+(-18*k)+' l'+(-18*k)+' '+18*k+'" stroke="'+NO+'" stroke-width="'+5*k+'" fill="none" stroke-linecap="round"/>';
+
+/* block chips; map = block id -> highlight color */
+function chips(x,y,ids,m){let s='';ids.forEach((b,k)=>{const c=m&&m[b];G[b+'@'+y]=[x+k*56,y,50,34];s+='<rect x="'+(x+k*56)+'" y="'+y+'" width="50" height="34" rx="5" fill="'+(c||'#FFFFFF')+'" stroke="'+INK+'" stroke-width="1.5"/>'+t(x+k*56+25,y+23,b,{f:FM,z:15,w:700})});return s}
+const LAY={pmem:[400,462,460,150],flash:[350,642,560,160],disk:[300,832,660,196]};
+function scene(i){
+  const st=ST[i];
+  let s='<rect width="'+W+'" height="'+H+'" fill="'+PAPER+'"/>';
+  s+=t(40,52,'Exadata storage katmanları: PMEM, Flash, Disk',{z:32,a:'start'})+t(40,82,'Sık kullanılan veri compute\'a en hızlı yoldan ulaşır; seyrek kullanılan veri ucuz ve büyük disk\'te bekler',{f:FB,z:17,w:400,c:MUT,a:'start'});
+  /* compute server */
+  s+=box('comp',40,104,1040,204,'#DCE8F7',{sw:2.5})+t(60,134,'Compute Server · DB instance',{f:FB,z:20,a:'start'});
+  s+=box('ses',60,152,280,138,'#FFFFFF')+t(200,190,'Session',{f:FB,z:18})+t(200,218,'SELECT ...',{f:FM,z:15,w:600,c:MUT})+t(200,244,'WHERE order_id = :1',{f:FM,z:15,w:600,c:MUT});
+  s+=box('lgwr',360,152,250,138,'#FFFFFF')+t(485,190,'LGWR',{f:FB,z:18})+t(485,218,'COMMIT için',{f:FB,z:15,w:400,c:MUT})+t(485,242,'redo yazar',{f:FB,z:15,w:400,c:MUT});
+  s+=box('bc',630,152,430,138,'#FFFFFF')+t(845,186,'Buffer cache',{f:FB,z:18})+chips(710,206,['B7','B8'].concat(st.got?[st.got]:[]),st.got?{[st.got]:'#F9CB62'}:{})+t(845,270,st.bcn||'compute server\'ın kendi belleği',{f:FB,z:15,w:400,c:MUT});
+  /* RoCE */
+  s+=box('net',40,334,1040,44,'#2E3B55',{s:'#2E3B55'})+t(225,362,'RoCE · RDMA Network Fabric',{f:FB,z:17,w:600,c:'#FFFFFF',a:'start'});
+  /* storage server */
+  s+=box('cell',40,404,1040,654,'#FFF4DC',{sw:2.5,s:'#E09A00',r:16})+t(240,440,'Storage Server',{f:FB,z:20,a:'start'});
+  s+='<polygon points="380,452 880,452 1010,1044 250,1044" fill="#D3DBC5"/>';
+  s+=box('srv',60,462,170,566,'#D5EADF')+t(145,506,'CELLSRV',{f:FB,z:20})+['iDB isteklerini','karşılar','','Smart Scan','filtreleme','IORM','','cell CPU\'sunu','kullanır'].map((x,n)=>x?t(145,548+n*26,x,{f:FB,z:15,w:400,c:MUT}):'').join('');
+  const on=st.on,op=k=>!on||on.includes(k)?1:.38;
+  /* PMEM */
+  G.pmem=LAY.pmem;G.flash=LAY.flash;G.disk=LAY.disk;
+  s+='<g opacity="'+op('pmem')+'">'+box('',400,462,460,150,'#3E4C59')+t(420,496,st.x?'XRMEM':'PMEM',{z:26,c:'#FFFFFF',a:'start'})+t(840,494,'HOT',{z:22,c:'#FF9D7A',a:'end'})+chips(420,514,['B1','B2'],st.m)+t(640,536,'en sık okunan block\'lar',{f:FB,z:15,w:400,c:'#DDE4EE',a:'start'});
+  s+=(st.x?'':box('plog',420,560,150,38,'#F9CB62')+t(495,585,'PMEM log',{f:FB,z:15,w:700}))+t(640,585,'gecikme: mikrosaniyeler',{f:FB,z:15,w:600,c:'#FFFFFF',a:'start'})+'</g>';
+  /* flash */
+  s+='<g opacity="'+op('flash')+'">'+box('',350,642,560,160,'#5E7480')+t(370,676,'FLASH',{z:26,c:'#FFFFFF',a:'start'})+t(890,674,'WARM',{z:22,c:'#FFD27A',a:'end'})+chips(370,694,['B1','B2','B3','B4','B5'].concat(st.fx||[]),st.m);
+  s+=box('flog',370,746,150,38,'#F9CB62')+t(445,771,'Flash Log',{f:FB,z:15,w:700})+t(540,771,'Flash Cache · terabaytlarca, hızlı scan',{f:FB,z:15,w:600,c:'#FFFFFF',a:'start'})+'</g>';
+  /* disk */
+  s+='<g opacity="'+op('disk')+'">'+box('',300,832,660,196,'#8FA0B0')+t(320,868,'DISK',{z:26,a:'start'})+t(940,866,'COLD',{z:22,c:'#123A5C',a:'end'})+chips(320,886,['B1','B2','B3','B4','B5','B6'],st.m)+chips(320,930,['B7','B8','B9','B10','B11','B12'],st.m);
+  s+='<circle cx="830" cy="934" r="62" fill="#E9EDF1" stroke="'+INK+'" stroke-width="2"/><circle cx="830" cy="934" r="16" fill="#8FA0B0" stroke="'+INK+'" stroke-width="2"/><path d="M886 988 L842 940" stroke="'+NO+'" stroke-width="7" stroke-linecap="round"/>'+t(320,1006,'Verinin tamamı burada · gecikme: milisaniyeler',{f:FB,z:15,w:600,a:'start'})+'</g>';
+  /* terminal */
+  s+='<rect x="1110" y="104" width="710" height="652" rx="16" fill="#0B1426"/><rect x="1110" y="104" width="710" height="46" rx="16" fill="#14213D"/><rect x="1110" y="134" width="710" height="16" fill="#14213D"/><circle cx="1138" cy="127" r="7" fill="#E5534B"/><circle cx="1160" cy="127" r="7" fill="#E09A00"/><circle cx="1182" cy="127" r="7" fill="#57AB5A"/>';
+  /* comparison panel */
+  s+=box('cmp',1110,776,710,282,'#FFFFFF',{s:'#D9D5C9',r:14})+t(1134,810,'Tek block okuma: nereden, hangi yolla?',{f:FB,z:18,a:'start'});
+  s+=t(1330,844,'Yol',{f:FB,z:15,w:600,c:MUT,a:'start'})+t(1798,844,'Gecikme (büyüklük)',{f:FB,z:15,w:600,c:MUT,a:'end'});
+  [['bc','Buffer cache','kendi belleği','< 1 µs',0,'#7F8EA8'],['pmem',st.x?'XRMEM':'PMEM','RDMA, CELLSRV yok','~10-20 µs',.3,OK],['flash','Flash','CELLSRV üzerinden','~100 µs+',.55,GOLD],['disk','Disk','CELLSRV üzerinden','birkaç ms',1,NO]].forEach((r,n)=>{const y=878+n*46,h=st.row===r[0];
+    s+=(h?'<rect x="1122" y="'+(y-27)+'" width="686" height="42" rx="8" fill="#FFF1CC"/>':'')+t(1134,y,r[1],{f:FB,z:17,w:h?700:600,a:'start'})+t(1330,y,r[2],{f:FB,z:16,w:400,c:MUT,a:'start'})+'<rect x="1520" y="'+(y-14)+'" width="'+Math.max(6,150*r[4])+'" height="16" rx="4" fill="'+r[5]+'"/>'+t(1798,y,r[3],{f:FB,z:17,w:700,a:'end'})});
+  s+=t(1134,1044,'Yaklaşık değerler; çubuklar ölçekli değildir.',{f:FB,z:14,w:400,c:MUT,a:'start'});
+  return s}
+/* paths */
+const REQ='M200 294 L200 392 L145 392 L145 458',RDMA='M864 537 L1040 537 L1040 296';
+const back=y=>['M'+({722:346,934:296}[y])+' '+y+' L236 '+y,'M210 458 L210 392 L590 392 L590 321 L845 321 L845 296'];
+const ST=[
+ {t:'Büyük resim: üç katman, iki yol',l:['Storage server veriyi üç katmanda tutar: PMEM en sık okunan (hot), Flash sık okunan (warm), Disk verinin tamamı (cold).','Compute server Flash ve Disk\'e CELLSRV üzerinden, PMEM\'e ise RDMA ile doğrudan ulaşır. Sırayla her parçaya bakacağız.'],
+  hl:['pmem','flash','disk'],p:[RDMA],lb:[968,480,'RDMA'],tt:'cel01 · katmanları görmek',term:[
+  ['k','-- Bu sunucudaki cell disk\'ler, türlerine göre'],['p','CellCLI> LIST CELLDISK ATTRIBUTES name, diskType, size'],
+  ['o','CD_00_cel01   HardDisk    ...'],['o','CD_01_cel01   HardDisk    ...'],['o','FD_00_cel01   FlashDisk   ...'],['o','PM_00_cel01   PMEM        ...'],['b',''],
+  ['k','-- PMEM satırı yalnızca X8M ve X9M\'de görünür.'],['k','-- X10M ve sonrasında yerini XRMEM alır (son adım).'],['b',''],
+  ['k','-- ExaCC / ExaDB\'de cell\'e giriş yoktur; aynı LIST'],['k','-- komutları DB node\'dan ExaCLI ile çalışır:'],['p','$ exacli -c cloud_user_<cluster>@<cell_ip>']]},
+ {t:'Compute Server: önce kendi belleğine bakar',l:['SQL bir block istediğinde session önce buffer cache\'e bakar. Block oradaysa storage\'a hiç gidilmez; en hızlı okuma budur.','Block yoksa (cache miss) storage server\'dan istenir. Alttaki üç katman bu andan sonra devreye girer.'],
+  hl:['ses','bc'],row:'bc',tt:'DB server · buffer cache',term:[
+  ['k','-- Bellekten okuma / storage\'a giden okuma'],['p','SQL> SELECT name, value FROM v$sysstat'],['c','  2  WHERE name IN (\'session logical reads\','],['c','  3                 \'physical reads cache\');'],['b',''],
+  ['o','NAME                          VALUE'],['o','session logical reads     984512330'],['o','physical reads cache        2145980'],['b',''],
+  ['k','-- Bu örnekte okumaların çoğu bellekte bitmiş.'],['k','-- Ama mantıksal okuma bedava değildir: CPU harcar.'],['k','-- Milyarlarca buffer get yapan SQL\'i hızlı storage'],['k','-- değil, SQL\'in düzeltilmesi hızlandırır.']]},
+ {t:'RoCE: compute ile storage arasındaki ağ',l:['RoCE (RDMA over Converged Ethernet), compute ve storage server\'ları bağlayan özel iç ağdır. X8M ile InfiniBand\'in yerini aldı.','Aynı ağ iki tür trafik taşır: CELLSRV\'ye giden iDB istekleri ve storage belleğini doğrudan okuyan RDMA.'],
+  hl:['net'],p:[REQ,RDMA],lb:[968,480,'RDMA'],lb2:[330,392,'iDB isteği'],tt:'DB server · ağ',term:[
+  ['k','-- Bu veritabanının gördüğü storage server\'lar'],['p','SQL> SELECT cell_path FROM v$cell;'],['o','192.168.10.5;192.168.10.6'],['o','192.168.10.7;192.168.10.8'],['o','192.168.10.9;192.168.10.10'],['b',''],
+  ['k','-- Her cell için iki IP: re0 ve re1 portları.'],['b',''],
+  ['k','-- İki yol, aynı kablo:'],['o','iDB    istek CELLSRV\'ye gider, cevabı o hazırlar'],['o','RDMA   ağ kartı uzak belleği doğrudan okur'],['b',''],
+  ['k','-- Smart Scan her zaman iDB yolunu kullanır:'],['k','-- filtrelemeyi yapacak olan CELLSRV\'dir.']]},
+ {t:'Storage Server: disk kutusu değil, sunucu',l:['İçinde CPU, bellek ve CELLSRV yazılımı vardır. iDB isteklerini CELLSRV karşılar, veriyi hangi katmandan okuyacağına o karar verir.','Bu yüzden Smart Scan gibi işler burada yapılabilir. Exadata\'da birden fazla storage server vardır ve paralel çalışırlar.'],
+  hl:['srv'],p:[REQ],tt:'cel01 · servisler',term:[
+  ['k','-- Storage server\'ın üç servisi'],['p','CellCLI> LIST CELL ATTRIBUTES name, cellsrvStatus,'],['c','         msStatus, rsStatus'],['o','cel01   running   running   running'],['b',''],
+  ['o','CELLSRV   I/O, Smart Scan, IORM'],['o','MS        yönetim, metrikler, alert\'ler'],['o','RS        diğer ikisini izler, düşerse kaldırır'],['b',''],
+  ['k','-- Donanım modeli'],['p','CellCLI> LIST CELL ATTRIBUTES makeModel'],['b',''],
+  ['k','-- PMEM olup olmadığı modele bağlıdır.']]},
+ {t:'Hot, Warm, Cold: veri nereye konur?',l:['Yerleşimi Exadata otomatik yapar: çok okunan block PMEM ve Flash\'a kopyalanır, kullanılmayan block cache\'ten düşer.','PMEM ve Flash burada cache\'tir, kopya tutar. Aynı block (B1) üç katmanda birden bulunabilir.'],
+  hl:['B1@514','B1@694','B1@886'],m:{B1:'#F6A93B'},tt:'DB server · segment bazında',term:[
+  ['k','-- Flash\'tan en çok yararlanan segment\'ler'],['p','SQL> SELECT * FROM ('],['c','  2  SELECT owner, object_name, SUM(value) reads'],['c','  3  FROM v$segment_statistics'],['c','  4  WHERE statistic_name=\'optimized physical reads\''],['c','  5  GROUP BY owner, object_name'],['c','  6  ORDER BY reads DESC) WHERE ROWNUM <= 10;'],['b',''],
+  ['k','-- Hangi veri hangi katmanda? (B = block)'],['o','PMEM    B1 B2             çok sık okunan'],['o','FLASH   B1 B2 B3 B4 B5    sık okunan'],['o','DISK    B1 ... B12        hepsi'],['b',''],
+  ['k','-- Tablo taşımak ya da ayar yapmak gerekmez.']]},
+ {t:'PMEM: en sıcak veri',l:['Persistent Memory, sunucunun bellek yuvalarına takılır. DRAM\'e yakın hızdadır, elektrik kesilse de veriyi korur.','X8M ve X9M storage server\'larda bulunur. Flash\'ın önünde bir cache katmanı daha oluşturur: PMEM cache.'],
+  hl:['pmem'],on:['pmem'],row:'pmem',tt:'cel01 · PMEM cache',term:[
+  ['p','CellCLI> LIST PMEMCACHE DETAIL'],['o','name:            cel01_PMEMCACHE'],['o','size:            ...'],['o','status:          normal'],['b',''],
+  ['k','-- 23.1\'den itibaren adı XRMEM cache;'],['k','-- PMEMCACHE komutu da çalışmaya devam eder.'],['b',''],
+  ['k','-- Kapasite sırası (tek storage server):'],['o','PMEM   en küçük     en hızlı'],['o','Flash  orta'],['o','Disk   en büyük     en yavaş'],['b',''],
+  ['k','-- 23.1\'den itibaren yalnızca write-through çalışır:'],['k','-- yazılan veri PMEM\'de tek kopya olarak kalmaz.']]},
+ {t:'RDMA: CELLSRV\'ye uğramadan okuma',l:['Compute server, PMEM\'deki block\'u ağ kartı üzerinden doğrudan kendi buffer cache\'ine okur. CELLSRV ve cell CPU\'su araya girmez.','Kazancın büyük kısmı buradan gelir: istek kuyruğu, interrupt ve context switch yoktur. B1 mikrosaniyeler içinde gelir.'],
+  hl:['bc'],on:['pmem'],m:{B1:'#F6A93B'},got:'B1',bcn:'B1 RDMA ile geldi',p:[RDMA],lb:[968,480,'RDMA'],no:'srv',row:'pmem',tt:'DB server · RDMA okumaları',term:[
+  ['p','SQL> SELECT name, value FROM v$sysstat'],['c','  2  WHERE name IN (\'cell RDMA reads\','],['c','  3                 \'cell RDMA reads eligible\');'],['b',''],
+  ['o','NAME                          VALUE'],['o','cell RDMA reads             1874220'],['o','cell RDMA reads eligible    2101450'],['b',''],
+  ['k','-- Nasıl çalışır (kavramsal):'],['o','1  hash table\'a RDMA ile bak: B1 PMEM\'de mi?'],['o','2  varsa block\'u RDMA ile oku'],['o','3  yoksa normal iDB isteğine dön'],['b',''],
+  ['k','-- reads 0 ise: donanımda PMEM / XRMEM olmayabilir.']]},
+ {t:'PMEM log: COMMIT neden hızlanır?',l:['COMMIT, redo güvenli yere yazılana kadar bekler. LGWR redo\'yu RDMA ile storage server\'lardaki PMEM log\'a yazar; disk\'i beklemez.','CELLSRV redo\'yu Flash Log\'a ve disk\'e sonra yazar. PMEM kalıcı olduğu için elektrik kesilse de redo kaybolmaz.'],
+  hl:['lgwr','plog'],on:['pmem'],p:['M485 294 L485 321 L605 321 L605 579 L576 579'],lb:[605,424,'redo · RDMA'],tt:'DB server · commit gecikmesi',term:[
+  ['p','SQL> SELECT event, total_waits,'],['c','  2    ROUND(time_waited_micro/total_waits) avg_us'],['c','  3  FROM v$system_event'],['c','  4  WHERE event IN (\'log file sync\','],['c','  5                  \'log file parallel write\');'],['b',''],
+  ['k','-- log file parallel write: LGWR\'nin yazma süresi'],['k','-- log file sync: kullanıcının COMMIT\'te beklediği'],['b',''],
+  ['p','CellCLI> LIST PMEMLOG DETAIL'],['b',''],
+  ['k','-- PMEM log atlanırsa Smart Flash Log devrededir:'],['k','-- redo\'yu flash ve disk\'e birlikte yazar, hangisi'],['k','-- önce biterse COMMIT onunla tamamlanır.']]},
+ {t:'Flash: PMEM\'de yoksa sıradaki katman',l:['B4, PMEM\'de değil ama Flash Cache\'te. İstek iDB ile CELLSRV\'ye gider, CELLSRV block\'u flash\'tan okuyup gönderir.','RDMA kadar hızlı değildir ama disk\'ten çok daha hızlıdır. Kapasitesi terabaytlarca olduğu için OLTP okumalarının çoğu burada karşılanabilir.'],
+  hl:['B4@694','bc'],on:['flash'],m:{B4:'#F6A93B'},got:'B4',bcn:'B4 flash\'tan geldi',p:[REQ].concat(back(722)),row:'flash',tt:'cel01 / DB server · Flash Cache',term:[
+  ['p','CellCLI> LIST FLASHCACHE DETAIL'],['o','name:            cel01_FLASHCACHE'],['o','size:            ...'],['o','status:          normal'],['b',''],
+  ['k','-- Okuma isteklerinin yüzde kaçı flash\'tan geldi?'],['p','SQL> SELECT ROUND(100 *'],['c','  2    MAX(DECODE(name,\'cell flash cache read hits\',value))'],['c','  3    / MAX(DECODE(name,'],['c','  4      \'physical read total IO requests\',value)),1) pct'],['c','  5  FROM v$sysstat WHERE name IN ('],['c','  6    \'cell flash cache read hits\','],['c','  7    \'physical read total IO requests\');'],['b',''],
+  ['k','-- Cache\'in %100 dolu görünmesi normaldir.']]},
+ {t:'Flash: yazmalar ve scan\'ler',l:['Write-back modda yazma flash\'ta biter; değişen block (B12) disk\'e sonra, toplu aktarılır. O ana kadar en güncel kopya flash\'tadır.','Smart Scan da flash\'tan beslenir: CELLSRV veriyi flash ve disk\'ten okur, filtreler, yalnızca sonucu gönderir.'],
+  hl:['flash'],on:['flash','disk'],fx:['B12'],m:{B12:'#F6A93B'},p:['M700 806 L700 947 L658 947'],row:'flash',tt:'cel01 · write-back',term:[
+  ['p','CellCLI> LIST CELL ATTRIBUTES flashCacheMode'],['o','WriteBack'],['b',''],
+  ['k','-- Henüz disk\'e yazılmamış veri (dirty)'],['p','CellCLI> LIST METRICCURRENT'],['c','         WHERE name = \'FC_BY_DIRTY\''],['o','FC_BY_DIRTY   FLASHCACHE   ...  MB'],['b',''],
+  ['k','-- WriteThrough: yazma disk\'e de gider, orada biter'],['k','-- WriteBack:    yazma flash\'ta biter, disk sonra'],['b',''],
+  ['k','-- High redundancy\'li HC sunucularda default'],['k','-- write-back\'tir. Flash bozulursa veri, ASM\'nin'],['k','-- diğer cell\'lerdeki kopyalarından tamamlanır.']]},
+ {t:'Disk: seyrek kullanılan veri',l:['B11 hiçbir cache\'te yok, disk\'ten okunur: kafa hareket eder, milisaniyeler sürer. CELLSRV block\'u gönderir.','Exadata uygun görürse block\'u Flash Cache\'e de koyar; sonraki okuma flash\'tan gelir.'],
+  hl:['B11@930','bc'],on:['disk'],m:{B11:'#F6A93B'},got:'B11',bcn:'B11 disk\'ten geldi',p:[REQ].concat(back(934)),row:'disk',tt:'DB server · nereden okundu?',term:[
+  ['p','SQL> SELECT event, total_waits,'],['c','  2    ROUND(time_waited_micro/total_waits) avg_us'],['c','  3  FROM v$system_event'],['c','  4  WHERE event LIKE'],['c','  5    \'cell single block physical read%\';'],['b',''],
+  ['k','-- Yeni sürümlerde (19.15+) event adı katmanı söyler:'],['o','...: pmem cache / xrmem cache    PMEM / XRMEM'],['o','...: flash cache                 Flash'],['o','cell single block physical read  diğer, disk'],['b',''],
+  ['k','-- Extreme Flash modellerinde hard disk yoktur;'],['k','-- veri de flash üzerinde durur.']]},
+ {t:'Disk: kalıcı yer ve kapasite',l:['Database dosyaları grid disk\'lerin üzerindeki ASM disk group\'larında durur. PMEM ve Flash Cache bu kapasiteye eklenmez.','ASM her veriyi farklı storage server\'larda 2 (NORMAL) ya da 3 (HIGH) kopya tutar; bir sunucu kaybedilse de veri erişilebilir kalır.'],
+  hl:['disk'],on:['disk'],tt:'DB server · kapasite',term:[
+  ['p','SQL> SELECT name, type, total_mb/1024 raw_gb,'],['c','  2    usable_file_mb/1024 usable_gb'],['c','  3  FROM v$asm_diskgroup;'],['b',''],
+  ['o','NAME     TYPE    RAW_GB   USABLE_GB'],['o','DATAC1   HIGH     30720        4800'],['o','RECOC1   HIGH      7680        1900'],['b',''],
+  ['k','-- raw_gb: bütün kopyalar dahil ham alan'],['k','-- usable_gb: güvenle yazılabilecek veri'],['b',''],
+  ['k','-- HIGH\'da 1 TB veri, 3 TB ham alan kullanır.']]},
+ {t:'PMEM\'den XRMEM\'e: X10M ve sonrası',l:['X10M ile PMEM\'in yerini normal DRAM aldı. RDMA ile doğrudan okuma aynı kaldı; 23.1\'den itibaren hepsinin ortak adı XRMEM.','Görseldeki "PMEM" kutusunu yeni donanımda "XRMEM" diye okuyun. DRAM kalıcı değildir ama cache yalnızca kopya tuttuğu için veri kaybolmaz.'],
+  hl:['pmem'],x:1,on:['pmem'],p:[RDMA],lb:[968,480,'RDMA'],row:'pmem',tt:'cel01 · nesillere göre',term:[
+  ['p','CellCLI> LIST XRMEMCACHE DETAIL'],['b',''],
+  ['o','MODEL       HOT KATMAN        RDMA İLE OKUMA'],['o','X8          yok               yok'],['o','X8M, X9M    PMEM              var'],['o','X10M+       XRMEM (DRAM)      var'],['b',''],
+  ['k','-- XRMEM\'siz modeller de vardır: "M" harfi'],['k','-- olmayan X11 storage server\'lar gibi.'],['b',''],
+  ['k','-- 23.1.0\'da X10M için XRMEM log yoktur;'],['k','-- redo\'yu Smart Flash Log hızlandırır.'],['b',''],
+  ['k','-- İstatistikler: cell pmem ... / cell xrmem ...']]},
+ {t:'Hepsi bir arada: bir okumanın yolu',l:['Sıra hep aynı: buffer cache, PMEM / XRMEM (RDMA), Flash, Disk. Üst katmanda bulunan veri için alttakine inilmez.','Hangi katmanın ne kadar çalıştığını AWR\'da ya da yandaki sorguyla görebilirsiniz.'],
+  hl:['cmp'],p:[REQ,RDMA],lb:[968,480,'RDMA'],tt:'DB server · özet',term:[
+  ['p','SQL> SELECT name, value FROM v$sysstat'],['c','  2  WHERE name IN (\'physical read total IO requests\','],['c','  3    \'cell RDMA reads\','],['c','  4    \'cell flash cache read hits\')'],['c','  5     OR name LIKE \'cell %mem cache read hits\''],['c','  6  ORDER BY name;'],['b',''],
+  ['k','-- Okuma sırası'],['o','1  buffer cache     bellekte varsa biter'],['o','2  PMEM / XRMEM     RDMA, CELLSRV yok'],['o','3  Flash Cache      CELLSRV üzerinden'],['o','4  Disk             CELLSRV üzerinden'],['b',''],
+  ['k','-- Smart Scan bu sıranın dışındadır: block değil,'],['k','-- filtrelenmiş sonuç döner.']]}
+];
+function term(st){let s=t(1206,133,st.tt,{f:FB,z:15,w:600,c:'#C9D3E3',a:'start'});let y=190;
+  st.term.forEach(l=>{const k=l[0],x=1136;
+    if(k==='b'){y+=15;return}
+    if(k==='p'){const m=/^(CellCLI> |SQL> |\$ )(.*)$/.exec(l[1]);s+='<text x="'+x+'" y="'+y+'" font-family="'+FM+'" font-size="18" xml:space="preserve"><tspan fill="#E09A00" font-weight="700">'+esc(m[1])+'</tspan><tspan fill="#FFFFFF" font-weight="600">'+esc(m[2])+'</tspan></text>'}
+    else if(k==='c')s+=t(x,y,l[1],{f:FM,z:18,w:600,c:'#FFFFFF',a:'start'});
+    else if(k==='k')s+=t(x,y,l[1],{f:FM,z:16,w:400,c:'#93A1BA',a:'start',st:1});
+    else s+=t(x,y,l[1],{f:FM,z:17,w:400,c:'#9FE0C0',a:'start'});
+    y+=32});return s}
+function pill(l){const w=Math.max(120,l[2].length*10+36);return '<rect x="'+(l[0]-w/2)+'" y="'+(l[1]-21)+'" width="'+w+'" height="30" rx="15" fill="'+GOLD+'"/>'+t(l[0],l[1],l[2],{f:FB,z:16,w:700})}
+function svg(i){const st=ST[i];
+  let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Adım '+i+': '+esc(st.t)+'"><defs><marker id="ga" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="'+GOLD+'"/></marker></defs>'+scene(i);
+  (st.hl||[]).forEach(id=>{const g=G[id];s+='<rect x="'+(g[0]-3)+'" y="'+(g[1]-3)+'" width="'+(g[2]+6)+'" height="'+(g[3]+6)+'" rx="10" fill="none" stroke="'+GOLD+'" stroke-width="5"/>'});
+  if(st.no){const g=G[st.no];s+=cross(g[0]+g[2]/2,g[1]+g[3]-70,2.4)}
+  (st.p||[]).forEach(d=>{s+='<path d="'+d+'" fill="none" stroke="'+GOLD+'" stroke-width="6" stroke-dasharray="14 8" stroke-linejoin="round" marker-end="url(#ga)"/>'});
+  if(st.lb)s+=pill(st.lb);if(st.lb2)s+=pill(st.lb2);
+  s+=term(st);
+  s+='<rect x="0" y="1086" width="'+W+'" height="'+(H-1086)+'" fill="'+NAVY+'"/><rect x="72" y="1124" width="92" height="92" rx="46" fill="'+GOLD+'"/>'+t(118,1186,String(i),{z:44});
+  s+=t(196,1140,st.t,{z:30,c:'#FFFFFF',a:'start'})+t(196,1182,st.l[0],{f:FB,z:19,w:400,c:'#C9D3E3',a:'start'})+t(196,1214,st.l[1],{f:FB,z:19,w:400,c:'#C9D3E3',a:'start'});
+  return s+'</svg>'}
+const stage=document.getElementById('tier-stage'),art=document.getElementById('tier-art'),count=document.getElementById('tier-count'),prev=document.getElementById('tier-prev'),next=document.getElementById('tier-next');
+let cur=0;const N=ST.length;
+function show(i){cur=Math.max(0,Math.min(N-1,i));art.innerHTML=svg(cur);count.textContent=cur+'/'+(N-1);prev.disabled=cur===0;next.disabled=cur===N-1;
+  if(location.hash!=='#tier-'+cur)history.replaceState(null,'','#tier-'+cur)}
+prev.onclick=e=>{e.stopPropagation();show(cur-1)};next.onclick=e=>{e.stopPropagation();show(cur+1)};document.getElementById('tier-nav').onclick=e=>e.stopPropagation();
+/* clicks on the terminal panel select text instead of advancing */
+stage.onclick=e=>{if(window.getSelection().toString())return;show(e.shiftKey?cur-1:cur+1)};
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();show(cur+1)}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();show(cur-1)}
+  else if(e.key==='Home')show(0);else if(e.key==='End')show(N-1)});
+function route(){const m=/^#tier-(\d+)$/.exec(location.hash);show(m?+m[1]:cur)}
+window.addEventListener('hashchange',route);route();
+})();
+</script>
+</body></html>

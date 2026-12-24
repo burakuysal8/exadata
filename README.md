@@ -8,6 +8,8 @@ Oracle Exadata Eğitimi için dökümanlar
 - `network-architecture-flow.html`: Exadata network mimarisinin tıkladıkça ilerleyen akışı: client (BONDETH0, NET3/NET4), management (NET0, ILOM, Ethernet switch, PDU) ve RDMA Network Fabric (RE0/RE1, RoCE). Adım linkleri `#net-0` … `#net-8`.
 - `storage-entities-flow.html`: Bir physical disk'in ASM disk'e dönüşmesi (PHYSICALDISK → LUN → CELLDISK → GRIDDISK → ASM disk), her adımda CellCLI / SQL komutları ve örnek çıktılarla; hot/cold grid disk, failure group'lar ve disk değişimi dahil. Adım linkleri `#disk-0` … `#disk-9`.
 - `storage-entities-commands.txt`: disk katmanları akışındaki komutlar, düz metin. Canlı: https://burakuysal8.github.io/exadata/storage-entities-commands.txt
+- `storage-tiers-flow.html`: Storage katmanlarının tıkladıkça ilerleyen akışı: compute server, RoCE, storage server, PMEM / XRMEM ve RDMA, Flash, Disk. Adım linkleri `#tier-0` … `#tier-13`.
+- `storage-tiers-commands.txt`: storage katmanları akışındaki komutlar, düz metin.
 - `smart-scan-flow.html`: Bir SQL'in Smart Scan ile adım adım çalışması ve storage index'in etkisi (plan, iDB, region eleme, filtre / projection, ölçüm, veri sırası). Adım linkleri `#scan-0` … `#scan-11`.
 - `smart-scan-commands.txt`: Smart Scan akışındaki komutlar, düz metin.
 - `smart-scan-report.sql`: hangi SQL'ler Smart Scan'den faydalandı, hangileri index kullandı, hangileri full scan yapıp offload olmadı (HTML rapor, ek lisans gerekmez).
