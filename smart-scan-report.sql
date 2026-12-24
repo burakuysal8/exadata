@@ -1,9 +1,12 @@
 -- smart-scan-report.sql
--- Smart Scan ve storage index kullanım raporu (HTML).
--- Çalıştırma : sqlplus / as sysdba @smart-scan-report.sql   -> smart_scan_report.html
--- Yetki      : v$ view'larına SELECT. AWR / ASH / SQL Monitor kullanmaz, ek lisans gerekmez.
--- Kapsam     : v$sysstat instance açılışından beri; v$sql yalnızca shared pool'da duran SQL'ler.
--- Not        : Yalnızca SELECT çalıştırır. gv$sql_plan'ı baştan sona okur; büyük shared pool'da yoğun saat dışında çalıştırın.
+-- Smart Scan ve storage index kullanim raporu (HTML).
+-- Calistirma : sqlplus / as sysdba @smart-scan-report.sql   -> smart_scan_report.html
+-- Yetki      : v$ view'larina SELECT. AWR / ASH / SQL Monitor kullanmaz, ek lisans gerekmez.
+-- Kapsam     : v$sysstat instance acilisindan beri; v$sql yalnizca shared pool'da duran SQL'ler.
+-- Karakter   : SQL metinlerindeki Turkce harfler icin once NLS_LANG ayarlayin:
+--              Linux  : export NLS_LANG=AMERICAN_AMERICA.AL32UTF8
+--              Windows: set NLS_LANG=AMERICAN_AMERICA.AL32UTF8
+-- Not        : Yalnizca SELECT calistirir. gv$sql_plan'i bastan sona okur; buyuk shared pool'da yogun saat disinda calistirin.
 SET DEFINE OFF
 SET ECHO OFF FEEDBACK OFF VERIFY OFF TIMING OFF PAGESIZE 50000 LINESIZE 32000 TRIMSPOOL ON NUMWIDTH 15 LONG 4000
 SET MARKUP HTML ON SPOOL ON ENTMAP OFF HEAD "<meta charset='utf-8'><title>Smart Scan raporu</title><style>body{font:14px Arial;margin:24px;color:#14213D}h1{font-size:24px}h2{font-size:18px;margin:28px 0 4px;border-left:5px solid #E09A00;padding-left:8px}table{border-collapse:collapse;margin:8px 0}th{background:#14213D;color:#fff;padding:5px 8px;text-align:left}td{border:1px solid #ddd;padding:4px 8px;vertical-align:top}</style>"
@@ -12,8 +15,8 @@ COLUMN storage_predicate ENTMAP ON
 COLUMN program ENTMAP ON
 SPOOL smart_scan_report.html
 PROMPT <h1>Smart Scan ve storage index raporu</h1>
-PROMPT <h2>1. Instance açılışından beri toplam</h2>
-PROMPT <p>offload_pct: okunan verinin Smart Scan için uygun kısmı. si_saved_pct: o kısımdan storage index sayesinde hiç okunmayan.</p>
+PROMPT <h2>1. Instance acilisindan beri toplam</h2>
+PROMPT <p>offload_pct: okunan verinin Smart Scan icin uygun kismi. si_saved_pct: o kisimdan storage index sayesinde hic okunmayan.</p>
 SELECT i.instance_name, TO_CHAR(i.startup_time,'YYYY-MM-DD HH24:MI') AS startup_time,
        ROUND(x.phy/POWER(1024,3),1) AS read_gb, ROUND(x.elig/POWER(1024,3),1) AS eligible_gb,
        ROUND(x.si/POWER(1024,3),1) AS si_saved_gb, ROUND(x.ret/POWER(1024,3),1) AS returned_gb,
@@ -25,14 +28,14 @@ FROM   gv$instance i JOIN (
          SUM(CASE WHEN name = 'cell physical IO interconnect bytes returned by smart scan' THEN value END) AS ret
   FROM   gv$sysstat GROUP BY inst_id) x ON x.inst_id = i.inst_id
 ORDER BY i.inst_id;
-PROMPT <h2>2. Aşağıdaki SQL listeleri ne kadarını kapsıyor?</h2>
-PROMPT <p>coverage_pct düşükse Smart Scan yapan SQL'lerin çoğu shared pool'dan çıkmıştır; listeler açılıştan beri olanı temsil etmez, smart-scan-report-awr.sql daha iyi sonuç verir.</p>
+PROMPT <h2>2. Asagidaki SQL listeleri ne kadarini kapsiyor?</h2>
+PROMPT <p>coverage_pct dusukse Smart Scan yapan SQL'lerin cogu shared pool'dan cikmistir; listeler acilistan beri olani temsil etmez, smart-scan-report-awr.sql daha iyi sonuc verir.</p>
 SELECT ROUND(a.b/POWER(1024,3),1) AS eligible_in_vsql_gb, ROUND(t.b/POWER(1024,3),1) AS eligible_since_startup_gb,
        ROUND(100*a.b/NULLIF(t.b,0),1) AS coverage_pct
 FROM   (SELECT SUM(io_cell_offload_eligible_bytes) AS b FROM gv$sql) a
        CROSS JOIN (SELECT SUM(value) AS b FROM gv$sysstat WHERE name = 'cell physical IO bytes eligible for predicate offload') t;
-PROMPT <h2>3. SQL'lerin erişim yoluna göre dağılımı</h2>
-PROMPT <p>SMART SCAN: offload oldu. INDEX ACCESS: optimizer index seçti, full scan yok. FULL SCAN, no offload: full scan var ama Smart Scan olmadı.</p>
+PROMPT <h2>3. SQL'lerin erisim yoluna gore dagilimi</h2>
+PROMPT <p>SMART SCAN: offload oldu. INDEX ACCESS: optimizer index secti, full scan yok. FULL SCAN, no offload: full scan var ama Smart Scan olmadi.</p>
 WITH s AS (
   SELECT sql_id, MAX(parsing_schema_name) AS parsing_schema, MAX(SUBSTR(sql_text,1,150)) AS sql_text,
          SUM(executions) AS execs, SUM(elapsed_time)/1e6 AS ela_s, SUM(buffer_gets) AS gets,
@@ -62,8 +65,8 @@ FROM  (SELECT s.*, CASE WHEN s.elig_gb > 0 THEN '1 SMART SCAN'
             ELSE '5 OTHER' END AS category
        FROM s LEFT JOIN p ON p.sql_id = s.sql_id)
 GROUP BY category ORDER BY category;
-PROMPT <h2>4. Smart Scan'den en çok faydalanan 25 SQL</h2>
-PROMPT <p>Yalnızca en az %10 kazanç sağlayanlar. Liste boşsa Smart Scan yapılıyor ama veri azalmıyor demektir. saved_gb: DB server'a gönderilmeyen veri. Storage index'in payı burada ayrılamaz.</p>
+PROMPT <h2>4. Smart Scan'den en cok faydalanan 25 SQL</h2>
+PROMPT <p>Yalnizca en az %10 kazanc saglayanlar. Liste bossa Smart Scan yapiliyor ama veri azalmiyor demektir. saved_gb: DB server'a gonderilmeyen veri. Storage index'in payi burada ayrilamaz.</p>
 WITH s AS (
   SELECT sql_id, MAX(parsing_schema_name) AS parsing_schema, MAX(SUBSTR(sql_text,1,150)) AS sql_text,
          SUM(executions) AS execs, SUM(elapsed_time)/1e6 AS ela_s, SUM(buffer_gets) AS gets,
@@ -92,8 +95,8 @@ FROM   s LEFT JOIN p ON p.sql_id = s.sql_id
 WHERE  s.elig_gb > 0 AND s.ret_gb < 0.9 * s.elig_gb
 ORDER BY s.elig_gb - s.ret_gb DESC
 ) WHERE ROWNUM <= 25;
-PROMPT <h2>5. Smart Scan yapıp kazanç sağlamayan 25 SQL</h2>
-PROMPT <p>Kazancı %10'un altında kalanlar. storage_predicate boşsa cell'e gönderilen filtre yoktur, satırların hepsi döner. Doluysa ya filtre az satır eliyordur ya da cell filtrelemeden gönderiyordur (6. bölüm).</p>
+PROMPT <h2>5. Smart Scan yapip kazanc saglamayan 25 SQL</h2>
+PROMPT <p>Kazanci %10'un altinda kalanlar. storage_predicate bossa cell'e gonderilen filtre yoktur, satirlarin hepsi doner. Doluysa ya filtre az satir eliyordur ya da cell filtrelemeden gonderiyordur (6. bolum).</p>
 WITH s AS (
   SELECT sql_id, MAX(parsing_schema_name) AS parsing_schema, MAX(SUBSTR(sql_text,1,150)) AS sql_text,
          SUM(executions) AS execs, SUM(elapsed_time)/1e6 AS ela_s, SUM(buffer_gets) AS gets,
@@ -122,14 +125,14 @@ FROM   s LEFT JOIN p ON p.sql_id = s.sql_id
 WHERE  s.elig_gb > 0 AND s.ret_gb >= 0.9 * s.elig_gb
 ORDER BY s.elig_gb DESC
 ) WHERE ROWNUM <= 25;
-PROMPT <h2>6. Cell filtrelemeden mi gönderiyor?</h2>
-PROMPT <p>passthru: cell veriyi filtrelemeden yolladı. block IO: Smart Scan klasik block okumaya döndü. Değerler açılıştan beri birikir; sıfır olanlar listelenmez.</p>
+PROMPT <h2>6. Cell filtrelemeden mi gonderiyor?</h2>
+PROMPT <p>passthru: cell veriyi filtrelemeden yolladi. block IO: Smart Scan klasik block okumaya dondu. Degerler acilistan beri birikir; sifir olanlar listelenmez.</p>
 SELECT inst_id, name, value
 FROM   gv$sysstat
 WHERE  value > 0 AND (name LIKE 'cell num%' OR name LIKE '%passthru%' OR name LIKE 'chained rows%cell%')
 ORDER BY inst_id, value DESC;
-PROMPT <h2>7. Storage index: bağlı session'lar</h2>
-PROMPT <p>v$sql storage index kazancını tutmaz. Session bazında tutulur; değer session açıldığından beri birikir, last_sql_id yalnızca ipucudur.</p>
+PROMPT <h2>7. Storage index: bagli session'lar</h2>
+PROMPT <p>v$sql storage index kazancini tutmaz. Session bazinda tutulur; deger session acildigindan beri birikir, last_sql_id yalnizca ipucudur.</p>
 SELECT * FROM (
 SELECT e.inst_id, e.sid, e.username, e.program, NVL(e.sql_id, e.prev_sql_id) AS last_sql_id,
        ROUND(x.elig/POWER(1024,3),2) AS eligible_gb, ROUND(x.si/POWER(1024,3),2) AS si_saved_gb,
@@ -143,8 +146,8 @@ FROM   gv$session e JOIN (
 WHERE  x.elig > 0
 ORDER BY x.si DESC
 ) WHERE ROWNUM <= 25;
-PROMPT <h2>8. Index kullandığı için Smart Scan yapmayan 25 SQL</h2>
-PROMPT <p>Planda full scan yok. sample_index: planda geçen index'lerden biri. Az satır okuyan sorguda bu doğru davranıştır. gets_per_exec çok yüksekse full scan ile karşılaştırmaya değer.</p>
+PROMPT <h2>8. Index kullandigi icin Smart Scan yapmayan 25 SQL</h2>
+PROMPT <p>Planda full scan yok. sample_index: planda gecen index'lerden biri. Az satir okuyan sorguda bu dogru davranistir. gets_per_exec cok yuksekse full scan ile karsilastirmaya deger.</p>
 WITH s AS (
   SELECT sql_id, MAX(parsing_schema_name) AS parsing_schema, MAX(SUBSTR(sql_text,1,150)) AS sql_text,
          SUM(executions) AS execs, SUM(elapsed_time)/1e6 AS ela_s, SUM(buffer_gets) AS gets,
@@ -172,8 +175,8 @@ FROM   s JOIN p ON p.sql_id = s.sql_id
 WHERE  s.elig_gb = 0 AND p.ix = 1 AND p.fs = 0
 ORDER BY s.gets DESC
 ) WHERE ROWNUM <= 25;
-PROMPT <h2>9. Full scan yapıp Smart Scan kullanmayan 25 SQL</h2>
-PROMPT <p>İncelenmesi gereken liste. Olası nedenler: küçük tablo, buffer cache'ten okuma, direct path seçilmemesi, cell_offload_processing = FALSE.</p>
+PROMPT <h2>9. Full scan yapip Smart Scan kullanmayan 25 SQL</h2>
+PROMPT <p>Incelenmesi gereken liste. Olasi nedenler: kucuk tablo, buffer cache'ten okuma, direct path secilmemesi, cell_offload_processing = FALSE.</p>
 WITH s AS (
   SELECT sql_id, MAX(parsing_schema_name) AS parsing_schema, MAX(SUBSTR(sql_text,1,150)) AS sql_text,
          SUM(executions) AS execs, SUM(elapsed_time)/1e6 AS ela_s, SUM(buffer_gets) AS gets,
