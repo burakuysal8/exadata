@@ -1,7 +1,7 @@
 -- smart-scan-report.sql
 -- Smart Scan ve storage index kullanim raporu (HTML).
 -- Calistirma : sqlplus / as sysdba @smart-scan-report.sql   -> smart_scan_report.html
--- Yetki      : v$ view'larina SELECT. AWR / ASH / SQL Monitor kullanmaz, ek lisans gerekmez.
+-- Yetki      : v$ view'larina ve dba_segments'e SELECT. AWR / ASH / SQL Monitor kullanmaz, ek lisans gerekmez.
 -- Kapsam     : v$sysstat instance acilisindan beri; v$sql yalnizca shared pool'da duran SQL'ler.
 -- Karakter   : SQL metinlerindeki Turkce harfler icin once NLS_LANG ayarlayin:
 --              Linux  : export NLS_LANG=AMERICAN_AMERICA.AL32UTF8
@@ -204,6 +204,55 @@ FROM   s JOIN p ON p.sql_id = s.sql_id
 WHERE  s.elig_gb = 0 AND p.fs = 1
 ORDER BY s.read_gb DESC
 ) WHERE ROWNUM <= 25;
+PROMPT <h2>10. Index yerine Smart Scan ile hizlanabilecek 25 aday SQL</h2>
+PROMPT <p>On elemedir, kanit degildir. est_scan_s: tabloyu bastan sona taramanin tahmini suresi (varsayilan 5 GB/s, script icinde degistirilebilir). gets_pct_of_table yuksekse index ile tablonun buyuk kismi okunuyordur. total_scan_tb cok yuksekse SQL sik calisiyordur, index kalsin.</p>
+PROMPT <p>Karar vermeden once SQL'i FULL hint ile test edin. 5. ve 6. bolumde Smart Scan kazanci %0 gorunuyorsa once onun nedenini bulun.</p>
+with r as (
+  select 5 as gbs from dual   -- cell tarama hizi (GB/s): kendi olctugunuz degeri yazin
+),
+p as (
+  select distinct sql_id, plan_hash_value, object_owner, object_name
+  from   gv$sql_plan
+  where  operation = 'TABLE ACCESS' and options like 'BY%INDEX ROWID%'
+),
+seg as (
+  select owner, segment_name, sum(bytes)/power(1024,3) as gb
+  from   dba_segments
+  where  segment_type like 'TABLE%'
+  group  by owner, segment_name
+),
+t as (
+  select p.sql_id, p.plan_hash_value, sum(seg.gb) as tab_gb,
+         max(p.object_name) keep (dense_rank last order by seg.gb) as biggest_table
+  from   p join seg on seg.owner = p.object_owner and seg.segment_name = p.object_name
+  group  by p.sql_id, p.plan_hash_value
+),
+q as (
+  select sql_id, plan_hash_value, max(parsing_schema_name) as parsing_schema,
+         max(substr(sql_text,1,100)) as sql_text, sum(executions) as execs,
+         sum(elapsed_time)/1e6/nullif(sum(executions),0) as s_per_exec,
+         sum(buffer_gets)/nullif(sum(executions),0) as gets_per_exec,
+         sum(rows_processed)/nullif(sum(executions),0) as rows_per_exec
+  from   gv$sql
+  where  parsing_schema_name not in ('SYS','SYSTEM','DBSNMP','SYSMAN','GSMADMIN_INTERNAL','SYSRAC','SYSBACKUP','SYSDG','SYSKM','AUDSYS','MDSYS','CTXSYS','XDB','WMSYS','ORDSYS','OLAPSYS','LBACSYS','DVSYS')
+  group  by sql_id, plan_hash_value
+  having sum(executions) > 0 and sum(io_cell_offload_eligible_bytes) = 0
+)
+select * from (
+  select q.sql_id, q.parsing_schema, t.biggest_table, q.execs,
+         round(q.s_per_exec,1) as s_per_exec,
+         round(t.tab_gb / r.gbs,1) as est_scan_s,
+         round(q.gets_per_exec) as gets_per_exec,
+         round(100 * q.gets_per_exec * 8192 / (t.tab_gb * power(1024,3)),1) as gets_pct_of_table,
+         round(q.rows_per_exec) as rows_per_exec,
+         round(q.execs * t.tab_gb / 1024,1) as total_scan_tb,
+         q.sql_text
+  from   q join t on t.sql_id = q.sql_id and t.plan_hash_value = q.plan_hash_value
+         cross join r
+  where  t.tab_gb >= 1
+  and    q.s_per_exec > 2 * t.tab_gb / r.gbs
+  order  by q.execs * (q.s_per_exec - t.tab_gb / r.gbs) desc
+) where rownum <= 25;
 SPOOL OFF
 SET MARKUP HTML OFF
 EXIT
