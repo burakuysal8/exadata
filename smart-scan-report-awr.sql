@@ -1,8 +1,11 @@
 -- smart-scan-report-awr.sql
--- Açılıştan beri (AWR retention kadar) Smart Scan ve storage index raporu (HTML).
--- LİSANS     : AWR için Diagnostics Pack, 6. bölüm (SQL Monitor) için ayrıca Tuning Pack gerekir.
--- Çalıştırma : sqlplus / as sysdba @smart-scan-report-awr.sql   -> smart_scan_report_awr.html
--- Not        : AWR her snapshot'ta yalnızca top SQL'leri saklar. 12.1+ gerekir.
+-- Acilistan beri (AWR retention kadar) Smart Scan ve storage index raporu (HTML).
+-- LISANS     : AWR icin Diagnostics Pack, 6. bolum (SQL Monitor) icin ayrica Tuning Pack gerekir.
+-- Calistirma : sqlplus / as sysdba @smart-scan-report-awr.sql   -> smart_scan_report_awr.html
+-- Karakter   : SQL metinlerindeki Turkce harfler icin once NLS_LANG ayarlayin:
+--              Linux  : export NLS_LANG=AMERICAN_AMERICA.AL32UTF8
+--              Windows: set NLS_LANG=AMERICAN_AMERICA.AL32UTF8
+-- Not        : AWR her snapshot'ta yalnizca top SQL'leri saklar. 12.1+ gerekir.
 SET DEFINE OFF
 SET ECHO OFF FEEDBACK OFF VERIFY OFF TIMING OFF PAGESIZE 50000 LINESIZE 32000 TRIMSPOOL ON NUMWIDTH 15 LONG 4000
 SET MARKUP HTML ON SPOOL ON ENTMAP OFF HEAD "<meta charset='utf-8'><title>Smart Scan raporu (AWR)</title><style>body{font:14px Arial;margin:24px;color:#14213D}h1{font-size:24px}h2{font-size:18px;margin:28px 0 4px;border-left:5px solid #E09A00;padding-left:8px}table{border-collapse:collapse;margin:8px 0}th{background:#14213D;color:#fff;padding:5px 8px;text-align:left}td{border:1px solid #ddd;padding:4px 8px;vertical-align:top}</style>"
@@ -11,8 +14,8 @@ COLUMN storage_predicate ENTMAP ON
 COLUMN program ENTMAP ON
 SPOOL smart_scan_report_awr.html
 PROMPT <h1>Smart Scan ve storage index raporu (AWR)</h1>
-PROMPT <h2>1. Storage index ve Smart Scan: gün gün</h2>
-PROMPT <p>Açılıştan beri, tüm instance toplamı.</p>
+PROMPT <h2>1. Storage index ve Smart Scan: gun gun</h2>
+PROMPT <p>Acilistan beri, tum instance toplami.</p>
 WITH v AS (
   SELECT h.instance_number, h.end_interval_time, t.stat_name,
          t.value - LAG(t.value) OVER (PARTITION BY h.instance_number, h.startup_time, t.stat_name ORDER BY h.snap_id) AS d
@@ -27,7 +30,7 @@ SELECT TO_CHAR(TRUNC(CAST(end_interval_time AS DATE)),'YYYY-MM-DD') AS day,
        ROUND(SUM(CASE WHEN stat_name = 'cell physical IO bytes saved by storage index' THEN d END)/POWER(1024,3),1) AS si_saved_gb,
        ROUND(SUM(CASE WHEN stat_name = 'cell physical IO interconnect bytes returned by smart scan' THEN d END)/POWER(1024,3),1) AS returned_gb
 FROM   v GROUP BY TRUNC(CAST(end_interval_time AS DATE)) ORDER BY 1;
-PROMPT <h2>2. Smart Scan'den en çok faydalanan 25 SQL</h2>
+PROMPT <h2>2. Smart Scan'den en cok faydalanan 25 SQL</h2>
 WITH s AS (
   SELECT q.sql_id, MAX(q.parsing_schema_name) AS parsing_schema, SUM(q.executions_delta) AS execs,
          SUM(q.elapsed_time_delta)/1e6 AS ela_s, SUM(q.buffer_gets_delta) AS gets,
@@ -62,8 +65,8 @@ FROM   s LEFT JOIN p ON p.sql_id = s.sql_id LEFT JOIN x ON x.sql_id = s.sql_id
 WHERE  s.elig_gb > 0 AND s.ret_gb < 0.9 * s.elig_gb
 ORDER BY s.elig_gb - s.ret_gb DESC
 ) WHERE ROWNUM <= 25;
-PROMPT <h2>3. Smart Scan yapıp kazanç sağlamayan 25 SQL</h2>
-PROMPT <p>Kazancı %10'un altında kalanlar.</p>
+PROMPT <h2>3. Smart Scan yapip kazanc saglamayan 25 SQL</h2>
+PROMPT <p>Kazanci %10'un altinda kalanlar.</p>
 WITH s AS (
   SELECT q.sql_id, MAX(q.parsing_schema_name) AS parsing_schema, SUM(q.executions_delta) AS execs,
          SUM(q.elapsed_time_delta)/1e6 AS ela_s, SUM(q.buffer_gets_delta) AS gets,
@@ -98,7 +101,7 @@ FROM   s LEFT JOIN p ON p.sql_id = s.sql_id LEFT JOIN x ON x.sql_id = s.sql_id
 WHERE  s.elig_gb > 0 AND s.ret_gb >= 0.9 * s.elig_gb
 ORDER BY s.elig_gb DESC
 ) WHERE ROWNUM <= 25;
-PROMPT <h2>4. Index kullandığı için Smart Scan yapmayan 25 SQL</h2>
+PROMPT <h2>4. Index kullandigi icin Smart Scan yapmayan 25 SQL</h2>
 WITH s AS (
   SELECT q.sql_id, MAX(q.parsing_schema_name) AS parsing_schema, SUM(q.executions_delta) AS execs,
          SUM(q.elapsed_time_delta)/1e6 AS ela_s, SUM(q.buffer_gets_delta) AS gets,
@@ -133,7 +136,7 @@ FROM   s LEFT JOIN p ON p.sql_id = s.sql_id LEFT JOIN x ON x.sql_id = s.sql_id
 WHERE  s.elig_gb = 0 AND p.ix = 1 AND p.fs = 0
 ORDER BY s.gets DESC
 ) WHERE ROWNUM <= 25;
-PROMPT <h2>5. Full scan yapıp Smart Scan kullanmayan 25 SQL</h2>
+PROMPT <h2>5. Full scan yapip Smart Scan kullanmayan 25 SQL</h2>
 WITH s AS (
   SELECT q.sql_id, MAX(q.parsing_schema_name) AS parsing_schema, SUM(q.executions_delta) AS execs,
          SUM(q.elapsed_time_delta)/1e6 AS ela_s, SUM(q.buffer_gets_delta) AS gets,
@@ -168,8 +171,8 @@ FROM   s LEFT JOIN p ON p.sql_id = s.sql_id LEFT JOIN x ON x.sql_id = s.sql_id
 WHERE  s.elig_gb = 0 AND p.fs = 1
 ORDER BY s.read_gb DESC
 ) WHERE ROWNUM <= 25;
-PROMPT <h2>6. SQL bazında storage index (SQL Monitor)</h2>
-PROMPT <p>Yalnızca SQL Monitor belleğinde duran, uzun süren ya da parallel çalışan SQL'ler. Boş gelirse sürümünüz bu istatistiği farklı adla tutuyor ya da hiç tutmuyor olabilir.</p>
+PROMPT <h2>6. SQL bazinda storage index (SQL Monitor)</h2>
+PROMPT <p>Yalnizca SQL Monitor belleginde duran, uzun suren ya da parallel calisan SQL'ler. Bos gelirse surumunuz bu istatistigi farkli adla tutuyor ya da hic tutmuyor olabilir.</p>
 SELECT * FROM (
 SELECT m.sql_id, n.name AS stat_name, ROUND(SUM(m.val)/POWER(1024,3),2) AS gb
 FROM  (SELECT sql_id, id, val FROM (SELECT sql_id, otherstat_1_id, otherstat_1_value, otherstat_2_id, otherstat_2_value, otherstat_3_id, otherstat_3_value, otherstat_4_id, otherstat_4_value, otherstat_5_id, otherstat_5_value, otherstat_6_id, otherstat_6_value, otherstat_7_id, otherstat_7_value, otherstat_8_id, otherstat_8_value, otherstat_9_id, otherstat_9_value, otherstat_10_id, otherstat_10_value FROM gv$sql_plan_monitor)
