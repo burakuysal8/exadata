@@ -265,7 +265,7 @@ WHERE  s.elig_gb = 0 AND p.fs = 1
 ORDER BY s.read_gb DESC
 ) WHERE ROWNUM <= 25;
 PROMPT <h2>10. Index yerine Smart Scan ile hizlanabilecek 25 aday SQL</h2>
-PROMPT <p>On elemedir, kanit degildir. est_scan_s: tabloyu bastan sona taramanin tahmini suresi. gets_pct_of_table yuksekse index ile tablonun buyuk kismi okunuyordur. total_scan_tb cok yuksekse SQL sik calisiyordur, index kalsin.</p>
+PROMPT <p>On elemedir, kanit degildir. est_scan_s: tabloyu bastan sona taramanin tahmini suresi (tablo boyutu optimizer istatistiklerinden; istatistigi olmayan tablo listeye girmez). gets_pct_of_table yuksekse index ile tablonun buyuk kismi okunuyordur. total_scan_tb cok yuksekse SQL sik calisiyordur, index kalsin.</p>
 PROMPT <p>Karar vermeden once SQL'i FULL hint ile test edin. 5. ve 6. bolumde Smart Scan kazanci %0 gorunuyorsa once onun nedenini bulun.</p>
 PROMPT <p>Tarama hizi, AWR'da Smart Scan yapmis SQL'lerin okudugu veri ve suresinden hesaplanir (ortanca). En az 3 ornek yoksa 5 GB/s varsayilir.</p>
 WITH r AS (
@@ -283,7 +283,7 @@ SELECT ROUND(gbs,2) AS scan_gb_per_s, sample_sql,
        CASE WHEN sample_sql >= 3 THEN 'MEASURED: median of past Smart Scan SQL' ELSE 'DEFAULT: not enough Smart Scan history' END AS source
 FROM   r;
 WITH r AS (
-  SELECT CASE WHEN COUNT(*) >= 3 THEN MEDIAN(rate) ELSE 5 END AS gbs, COUNT(*) AS sample_sql
+  SELECT /*+ MATERIALIZE */ CASE WHEN COUNT(*) >= 3 THEN MEDIAN(rate) ELSE 5 END AS gbs, COUNT(*) AS sample_sql
   FROM  (SELECT q.sql_id,
                 SUM(q.io_offload_elig_bytes_delta)/POWER(1024,3) / NULLIF(SUM(q.elapsed_time_delta)/1e6,0) AS rate
          FROM   dba_hist_sqlstat q
@@ -293,25 +293,8 @@ WITH r AS (
          GROUP  BY q.sql_id
          HAVING SUM(q.io_offload_elig_bytes_delta) >= POWER(1024,3) * GREATEST(SUM(q.executions_delta),1))
 ),
-p AS (
-  SELECT DISTINCT sql_id, plan_hash_value, object_owner, object_name
-  FROM   dba_hist_sql_plan
-  WHERE  dbid = (SELECT dbid FROM v$database) AND operation = 'TABLE ACCESS' AND options LIKE 'BY%INDEX ROWID%'
-),
-seg AS (
-  SELECT owner, segment_name, SUM(bytes)/POWER(1024,3) AS gb
-  FROM   dba_segments
-  WHERE  segment_type LIKE 'TABLE%'
-  GROUP  BY owner, segment_name
-),
-t AS (
-  SELECT p.sql_id, p.plan_hash_value, SUM(seg.gb) AS tab_gb,
-         MAX(p.object_name) KEEP (DENSE_RANK LAST ORDER BY seg.gb) AS biggest_table
-  FROM   p JOIN seg ON seg.owner = p.object_owner AND seg.segment_name = p.object_name
-  GROUP  BY p.sql_id, p.plan_hash_value
-),
 q AS (
-  SELECT q.sql_id, q.plan_hash_value, MAX(q.parsing_schema_name) AS parsing_schema, SUM(q.executions_delta) AS execs,
+  SELECT /*+ MATERIALIZE */ q.sql_id, q.plan_hash_value, MAX(q.parsing_schema_name) AS parsing_schema, SUM(q.executions_delta) AS execs,
          SUM(q.elapsed_time_delta)/1e6/NULLIF(SUM(q.executions_delta),0) AS s_per_exec,
          SUM(q.buffer_gets_delta)/NULLIF(SUM(q.executions_delta),0) AS gets_per_exec,
          SUM(q.rows_processed_delta)/NULLIF(SUM(q.executions_delta),0) AS rows_per_exec
@@ -322,6 +305,24 @@ q AS (
   AND    q.parsing_schema_name NOT IN ('SYS','SYSTEM','DBSNMP','SYSMAN','GSMADMIN_INTERNAL','SYSRAC','SYSBACKUP','SYSDG','SYSKM','AUDSYS','MDSYS','CTXSYS','XDB','WMSYS','ORDSYS','OLAPSYS','LBACSYS','DVSYS')
   GROUP  BY q.sql_id, q.plan_hash_value
   HAVING SUM(q.executions_delta) > 0 AND SUM(q.io_offload_elig_bytes_delta) = 0
+  AND    SUM(q.elapsed_time_delta)/1e6/NULLIF(SUM(q.executions_delta),0) > (SELECT 2/gbs FROM r)
+),
+p AS (
+  SELECT /*+ MATERIALIZE */ DISTINCT sql_id, plan_hash_value, object_owner, object_name
+  FROM   dba_hist_sql_plan
+  WHERE  dbid = (SELECT dbid FROM v$database) AND operation = 'TABLE ACCESS' AND options LIKE 'BY%INDEX ROWID%'
+  AND    sql_id IN (SELECT sql_id FROM q)
+),
+seg AS (
+  SELECT /*+ MATERIALIZE */ owner, table_name AS segment_name, blocks*8192/POWER(1024,3) AS gb
+  FROM   dba_tables
+  WHERE  blocks > 0 AND (owner, table_name) IN (SELECT object_owner, object_name FROM p)
+),
+t AS (
+  SELECT /*+ MATERIALIZE */ p.sql_id, p.plan_hash_value, SUM(seg.gb) AS tab_gb,
+         MAX(p.object_name) KEEP (DENSE_RANK LAST ORDER BY seg.gb) AS biggest_table
+  FROM   p JOIN seg ON seg.owner = p.object_owner AND seg.segment_name = p.object_name
+  GROUP  BY p.sql_id, p.plan_hash_value
 ),
 x AS (
   SELECT sql_id, DBMS_LOB.SUBSTR(sql_text,150,1) AS sql_text
