@@ -22,7 +22,7 @@ header.top span{font-size:13px;color:#C9D3E3;white-space:nowrap}
 </style></head><body>
 <header class="top"><b>Exadata storage katmanları: PMEM, Flash, Disk</b><span>Tıkla veya → : sonraki adım · Shift+tık veya ← : önceki</span></header>
 <section id="tier"><div class="stage" id="tier-stage" title="Tıkla: sonraki adım · Shift+tık: önceki"><div id="tier-art"></div>
-<div class="nav" id="tier-nav"><button id="tier-prev" aria-label="Önceki adım">‹</button><div class="count" id="tier-count">0/13</div><button id="tier-next" aria-label="Sonraki adım">›</button></div></div>
+<div class="nav" id="tier-nav"><button id="tier-prev" aria-label="Önceki adım">‹</button><div class="count" id="tier-count">0/16</div><button id="tier-next" aria-label="Sonraki adım">›</button></div></div>
 </section>
 <script>
 (function(){
@@ -63,11 +63,15 @@ function scene(i){
   s+='<g opacity="'+op('flash')+'">'+box('',350,642,560,160,'#5E7480')+t(370,676,'FLASH',{z:26,c:'#FFFFFF',a:'start'})+t(890,674,'WARM',{z:22,c:'#FFD27A',a:'end'})+chips(370,694,['B1','B2','B3','B4','B5'].concat(st.fx||[]),st.m);
   s+=box('flog',370,746,150,38,'#F9CB62')+t(445,771,'Flash Log',{f:FB,z:15,w:700})+t(540,771,'Flash Cache · terabaytlarca, hızlı scan',{f:FB,z:15,w:600,c:'#FFFFFF',a:'start'})+'</g>';
   /* disk */
-  s+='<g opacity="'+op('disk')+'">'+box('',300,832,660,196,'#8FA0B0')+t(320,868,'DISK',{z:26,a:'start'})+t(940,866,'COLD',{z:22,c:'#123A5C',a:'end'})+chips(320,886,['B1','B2','B3','B4','B5','B6'],st.m)+chips(320,930,['B7','B8','B9','B10','B11','B12'],st.m);
+  s+='<g opacity="'+op('disk')+'">'+box('',300,832,660,196,'#8FA0B0')+t(320,868,'DISK',{z:26,a:'start'})+t(940,866,'COLD',{z:22,c:'#123A5C',a:'end'})+chips(320,886,['B1','B2','B3','B4','B5','B6'],st.m)+chips(320,930,['B7','B8','B9','B10','B11','B12'],Object.assign({},st.m,st.old));
   s+='<circle cx="830" cy="934" r="62" fill="#E9EDF1" stroke="'+INK+'" stroke-width="2"/><circle cx="830" cy="934" r="16" fill="#8FA0B0" stroke="'+INK+'" stroke-width="2"/><path d="M886 988 L842 940" stroke="'+NO+'" stroke-width="7" stroke-linecap="round"/>'+t(320,1006,'Verinin tamamı burada · gecikme: milisaniyeler',{f:FB,z:15,w:600,a:'start'})+'</g>';
   /* terminal */
   s+='<rect x="1110" y="104" width="710" height="652" rx="16" fill="#0B1426"/><rect x="1110" y="104" width="710" height="46" rx="16" fill="#14213D"/><rect x="1110" y="134" width="710" height="16" fill="#14213D"/><circle cx="1138" cy="127" r="7" fill="#E5534B"/><circle cx="1160" cy="127" r="7" fill="#E09A00"/><circle cx="1182" cy="127" r="7" fill="#57AB5A"/>';
   /* comparison panel */
+  if(st.cmp){
+    s+=box('cmp',1110,776,710,282,'#FFFFFF',{s:'#D9D5C9',r:14})+t(1400,812,'Write-through',{f:FB,z:18,a:'start'})+t(1610,812,'Write-back',{f:FB,z:18,a:'start'});
+    [['Yazma nerede biter?','disk','flash'],['Disk\'e yazma','her yazma, hemen','birleştirilip sonra'],['En güncel kopya','her zaman disk\'te','flash\'ta olabilir'],['Hızlandırdığı','okuma','okuma ve yazma'],['HC\'de default','Normal redundancy','High redundancy']].forEach((r,n)=>{const y=852+n*44;s+='<line x1="1134" y1="'+(y-26)+'" x2="1798" y2="'+(y-26)+'" stroke="#E4E1D8" stroke-width="1.5"/>'+t(1134,y,r[0],{f:FB,z:17,w:600,c:MUT,a:'start'})+t(1400,y,r[1],{f:FB,z:17,w:600,a:'start'})+t(1610,y,r[2],{f:FB,z:17,w:700,c:OK,a:'start'})});
+    return s}
   s+=box('cmp',1110,776,710,282,'#FFFFFF',{s:'#D9D5C9',r:14})+t(1134,810,'Tek block okuma: nereden, hangi yolla?',{f:FB,z:18,a:'start'});
   s+=t(1330,844,'Yol',{f:FB,z:15,w:600,c:MUT,a:'start'})+t(1798,844,'Gecikme (büyüklük)',{f:FB,z:15,w:600,c:MUT,a:'end'});
   [['bc','Buffer cache','kendi belleği','< 1 µs',0,'#7F8EA8'],['pmem',st.x?'XRMEM':'PMEM','RDMA, CELLSRV yok','~10-20 µs',.3,OK],['flash','Flash','CELLSRV üzerinden','~100 µs+',.55,GOLD],['disk','Disk','CELLSRV üzerinden','birkaç ms',1,NO]].forEach((r,n)=>{const y=878+n*46,h=st.row===r[0];
@@ -76,13 +80,14 @@ function scene(i){
   return s}
 /* paths */
 const REQ='M200 294 L200 392 L145 392 L145 458',RDMA='M864 537 L1040 537 L1040 296';
+const WR=['M845 294 L845 321 L590 321 L590 392 L145 392 L145 458'];
 const back=y=>['M'+({722:346,934:296}[y])+' '+y+' L236 '+y,'M210 458 L210 392 L590 392 L590 321 L845 321 L845 296'];
 const ST=[
  {t:'Büyük resim: üç katman, iki yol',l:['Storage server veriyi üç katmanda tutar: PMEM en sık okunan (hot), Flash sık okunan (warm), Disk verinin tamamı (cold).','Compute server Flash ve Disk\'e CELLSRV üzerinden, PMEM\'e ise RDMA ile doğrudan ulaşır. Sırayla her parçaya bakacağız.'],
   hl:['pmem','flash','disk'],p:[RDMA],lb:[968,480,'RDMA'],tt:'cel01 · katmanları görmek',term:[
   ['k','-- Bu sunucudaki cell disk\'ler, türlerine göre'],['p','CellCLI> LIST CELLDISK ATTRIBUTES name, diskType, size'],
   ['o','CD_00_cel01   HardDisk    ...'],['o','CD_01_cel01   HardDisk    ...'],['o','FD_00_cel01   FlashDisk   ...'],['o','PM_00_cel01   PMEM        ...'],['b',''],
-  ['k','-- PMEM satırı yalnızca X8M ve X9M\'de görünür.'],['k','-- X10M ve sonrasında yerini XRMEM alır (son adım).'],['b',''],
+  ['k','-- PMEM satırı yalnızca X8M ve X9M\'de görünür.'],['k','-- X10M ve sonrasında yerini XRMEM alır (15. adım).'],['b',''],
   ['k','-- ExaCC / ExaDB\'de cell\'e giriş yoktur; aynı LIST'],['k','-- komutları DB node\'dan ExaCLI ile çalışır:'],['p','$ exacli -c cloud_user_<cluster>@<cell_ip>']]},
  {t:'Compute Server: önce kendi belleğine bakar',l:['SQL bir block istediğinde session önce buffer cache\'e bakar. Block oradaysa storage\'a hiç gidilmez; en hızlı okuma budur.','Block yoksa (cache miss) storage server\'dan istenir. Alttaki üç katman bu andan sonra devreye girer.'],
   hl:['ses','bc'],row:'bc',tt:'DB server · buffer cache',term:[
@@ -129,12 +134,30 @@ const ST=[
   ['p','CellCLI> LIST FLASHCACHE DETAIL'],['o','name:            cel01_FLASHCACHE'],['o','size:            ...'],['o','status:          normal'],['b',''],
   ['k','-- Okuma isteklerinin yüzde kaçı flash\'tan geldi?'],['p','SQL> SELECT ROUND(100 *'],['c','  2    MAX(DECODE(name,\'cell flash cache read hits\',value))'],['c','  3    / MAX(DECODE(name,'],['c','  4      \'physical read total IO requests\',value)),1) pct'],['c','  5  FROM v$sysstat WHERE name IN ('],['c','  6    \'cell flash cache read hits\','],['c','  7    \'physical read total IO requests\');'],['b',''],
   ['k','-- Cache\'in %100 dolu görünmesi normaldir.']]},
- {t:'Flash: yazmalar ve scan\'ler',l:['Write-back modda yazma flash\'ta biter; değişen block (B12) disk\'e sonra, toplu aktarılır. O ana kadar en güncel kopya flash\'tadır.','Smart Scan da flash\'tan beslenir: CELLSRV veriyi flash ve disk\'ten okur, filtreler, yalnızca sonucu gönderir.'],
-  hl:['flash'],on:['flash','disk'],fx:['B12'],m:{B12:'#F6A93B'},p:['M700 806 L700 947 L658 947'],row:'flash',tt:'cel01 · write-back',term:[
-  ['p','CellCLI> LIST CELL ATTRIBUTES flashCacheMode'],['o','WriteBack'],['b',''],
-  ['k','-- Henüz disk\'e yazılmamış veri (dirty)'],['p','CellCLI> LIST METRICCURRENT'],['c','         WHERE name = \'FC_BY_DIRTY\''],['o','FC_BY_DIRTY   FLASHCACHE   ...  MB'],['b',''],
-  ['k','-- WriteThrough: yazma disk\'e de gider, orada biter'],['k','-- WriteBack:    yazma flash\'ta biter, disk sonra'],['b',''],
-  ['k','-- High redundancy\'li HC sunucularda default'],['k','-- write-back\'tir. Flash bozulursa veri, ASM\'nin'],['k','-- diğer cell\'lerdeki kopyalarından tamamlanır.']]},
+ {t:'Flash modu 1: write-through',l:['Yazma disk\'e ulaşınca tamamlanır. Flash\'a da kopya konabilir ama asıl veri her an disk\'tedir; flash yalnızca okumayı hızlandırır.','Flash kaybedilse bile disk günceldir. Bedeli: her yazma disk\'e gider, yoğun yazmada disk darboğaz olabilir.'],
+  hl:['B5@694','B5@886'],on:['flash','disk'],m:{B5:'#F6A93B'},got:'B5',bcn:'B5 değişti, DBWR yazıyor',p:WR.concat(['M232 722 L346 722','M232 934 L296 934']),lb:[640,817,'yazma disk\'te tamamlanır'],tt:'cel01 · write-through',term:[
+  ['p','CellCLI> LIST CELL ATTRIBUTES name, flashCacheMode'],['o','cel01   WriteThrough'],['b',''],
+  ['k','-- Bir yazmanın yolu:'],['o','1  DBWR, B5\'i CELLSRV\'ye gönderir'],['o','2  CELLSRV disk\'e yazar'],['o','3  disk yazınca "tamam" döner'],['o','4  flash\'taki kopya da güncel kalır'],['b',''],
+  ['k','-- Okuma: B5 flash\'taysa yine flash\'tan gelir.'],['k','-- Yani mod okumayı değil, yazmayı değiştirir.'],['b',''],
+  ['k','-- PMEM / XRMEM cache de 23.1\'den itibaren'],['k','-- yalnızca bu mantıkla (write-through) çalışır.']]},
+ {t:'Flash modu 2: write-back',l:['Yazma flash\'a ulaşınca tamamlanır, disk beklenmez. Block (B12) disk\'e sonra, diğer yazmalarla birleştirilerek aktarılır.','Aktarılana kadar block "dirty"dir: en güncel kopya flash\'ta, disk\'teki eskidir (kırmızı). Flash artık yazmayı da hızlandırır.'],
+  hl:['B12@694'],on:['flash','disk'],fx:['B12'],m:{B12:'#F6A93B'},old:{B12:'#F2A79E'},got:'B12',bcn:'B12 değişti, DBWR yazıyor',p:WR.concat(['M232 722 L346 722','M700 806 L700 947 L658 947']),lb:[630,627,'yazma flash\'ta tamamlanır'],lb2:[770,817,'sonra'],tt:'cel01 · write-back',term:[
+  ['p','CellCLI> LIST CELL ATTRIBUTES name, flashCacheMode'],['o','cel01   WriteBack'],['b',''],
+  ['k','-- Henüz disk\'e aktarılmamış veri (dirty)'],['p','CellCLI> LIST METRICCURRENT'],['c','         WHERE name = \'FC_BY_DIRTY\''],['o','FC_BY_DIRTY   FLASHCACHE   ...  MB'],['b',''],
+  ['k','-- 0 olmaması normaldir: aktarma arka planda sürer.'],['b',''],
+  ['k','-- Flash bozulursa dirty veri ne olur?'],['k','-- ASM aynı verinin kopyasını başka cell\'lerde tutar;'],['k','-- eksik kısım o kopyalardan tamamlanır.']]},
+ {t:'Hangi mod? Karşılaştırma ve geçiş',l:['High redundancy\'li sistemlerde ve Extreme Flash\'ta default write-back\'tir; yazması yoğun sistemlerin çoğu bundan yararlanır.','Mod cell bazında ayarlanır. Geçiş flash cache\'i boşaltır: cell\'ler tek tek, yoğun olmayan saatte yapılmalıdır.'],
+  hl:['flash','cmp'],on:['flash'],cmp:1,tt:'cel01 · mod değiştirmek',term:[
+  ['k','-- WriteThrough -> WriteBack (11.2.3.3.1 ve üstü)'],['k','-- Önce bütün disk\'ler NORMAL olmalı'],['p','CellCLI> DROP FLASHCACHE'],['p','CellCLI> ALTER CELL flashCacheMode=writeback'],['p','CellCLI> CREATE FLASHCACHE ALL'],['b',''],
+  ['k','-- WriteBack -> WriteThrough: önce dirty veri disk\'e'],['p','CellCLI> ALTER FLASHCACHE ALL FLUSH'],['k','-- Flush bitmeden devam etmeyin. Sonrası CELLSRV\'yi'],['k','-- durdurmayı gerektirir: sürümünüzün dokümanını izleyin.'],['b',''],
+  ['k','-- Cache boşaldığı için okumalar bir süre yavaşlar.'],['b',''],
+  ['k','-- ExaCC / ExaDB\'de storage server\'ları Oracle yönetir;'],['k','-- modu yalnızca LIST CELL ile görüntüleyin.']]},
+ {t:'Flash Cache\'e ne girer, ne girmez?',l:['Kararı Exadata verir: sık okunan block\'lar ve scan\'ler girer; backup ve bir kez okunacak büyük temp yazmaları genelde atlanır.','CELL_FLASH_CACHE ile segment bazında yön verebilirsiniz: KEEP öncelik verir, NONE hiç almaz. Çoğu tablo için DEFAULT yeterlidir.'],
+  hl:['flash'],on:['flash'],tt:'DB server · CELL_FLASH_CACHE',term:[
+  ['p','SQL> ALTER TABLE orders'],['c','  2  STORAGE (CELL_FLASH_CACHE KEEP);'],['b',''],
+  ['p','SQL> SELECT table_name, cell_flash_cache'],['c','  2  FROM user_tables WHERE table_name = \'ORDERS\';'],['o','TABLE_NAME   CELL_FLASH_CACHE'],['o','ORDERS       KEEP'],['b',''],
+  ['o','DEFAULT   Exadata karar verir (önerilen)'],['o','KEEP      öncelikli; diğerlerinin yerini daraltır'],['o','NONE      flash cache\'e alınmaz'],['b',''],
+  ['k','-- Smart Scan da flash\'tan beslenir: CELLSRV veriyi'],['k','-- flash ve disk\'ten okur, filtreler, sonucu yollar.'],['k','-- KEEP, "bu tablo hep flash\'ta" garantisi değildir.']]},
  {t:'Disk: seyrek kullanılan veri',l:['B11 hiçbir cache\'te yok, disk\'ten okunur: kafa hareket eder, milisaniyeler sürer. CELLSRV block\'u gönderir.','Exadata uygun görürse block\'u Flash Cache\'e de koyar; sonraki okuma flash\'tan gelir.'],
   hl:['B11@930','bc'],on:['disk'],m:{B11:'#F6A93B'},got:'B11',bcn:'B11 disk\'ten geldi',p:[REQ].concat(back(934)),row:'disk',tt:'DB server · nereden okundu?',term:[
   ['p','SQL> SELECT event, total_waits,'],['c','  2    ROUND(time_waited_micro/total_waits) avg_us'],['c','  3  FROM v$system_event'],['c','  4  WHERE event LIKE'],['c','  5    \'cell single block physical read%\';'],['b',''],

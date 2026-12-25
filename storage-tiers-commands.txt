@@ -21,7 +21,7 @@ CellCLI> LIST CELLDISK ATTRIBUTES name, diskType, size
     | PM_00_cel01   PMEM        ...
 
 -- PMEM satırı yalnızca X8M ve X9M'de görünür.
--- X10M ve sonrasında yerini XRMEM alır (son adım).
+-- X10M ve sonrasında yerini XRMEM alır (15. adım).
 
 -- ExaCC / ExaDB'de cell'e giriş yoktur; aynı LIST
 -- komutları DB node'dan ExaCLI ile çalışır:
@@ -195,27 +195,91 @@ SQL> SELECT ROUND(100 *
 -- Cache'in %100 dolu görünmesi normaldir.
 
 ========================================================================
-9 · Flash: yazmalar ve scan'ler   [cel01 · write-back]
+9 · Flash modu 1: write-through   [cel01 · write-through]
 ========================================================================
-# Write-back modda yazma flash'ta biter; değişen block (B12) disk'e sonra, toplu aktarılır. O ana kadar en güncel kopya flash'tadır.
-# Smart Scan da flash'tan beslenir: CELLSRV veriyi flash ve disk'ten okur, filtreler, yalnızca sonucu gönderir.
+# Yazma disk'e ulaşınca tamamlanır. Flash'a da kopya konabilir ama asıl veri her an disk'tedir; flash yalnızca okumayı hızlandırır.
+# Flash kaybedilse bile disk günceldir. Bedeli: her yazma disk'e gider, yoğun yazmada disk darboğaz olabilir.
 
-CellCLI> LIST CELL ATTRIBUTES flashCacheMode
-    | WriteBack
+CellCLI> LIST CELL ATTRIBUTES name, flashCacheMode
+    | cel01   WriteThrough
 
--- Henüz disk'e yazılmamış veri (dirty)
+-- Bir yazmanın yolu:
+    | 1  DBWR, B5'i CELLSRV'ye gönderir
+    | 2  CELLSRV disk'e yazar
+    | 3  disk yazınca "tamam" döner
+    | 4  flash'taki kopya da güncel kalır
+
+-- Okuma: B5 flash'taysa yine flash'tan gelir.
+-- Yani mod okumayı değil, yazmayı değiştirir.
+
+-- PMEM / XRMEM cache de 23.1'den itibaren
+-- yalnızca bu mantıkla (write-through) çalışır.
+
+========================================================================
+10 · Flash modu 2: write-back   [cel01 · write-back]
+========================================================================
+# Yazma flash'a ulaşınca tamamlanır, disk beklenmez. Block (B12) disk'e sonra, diğer yazmalarla birleştirilerek aktarılır.
+# Aktarılana kadar block "dirty"dir: en güncel kopya flash'ta, disk'teki eskidir (kırmızı). Flash artık yazmayı da hızlandırır.
+
+CellCLI> LIST CELL ATTRIBUTES name, flashCacheMode
+    | cel01   WriteBack
+
+-- Henüz disk'e aktarılmamış veri (dirty)
 CellCLI> LIST METRICCURRENT WHERE name = 'FC_BY_DIRTY'
     | FC_BY_DIRTY   FLASHCACHE   ...  MB
 
--- WriteThrough: yazma disk'e de gider, orada biter
--- WriteBack:    yazma flash'ta biter, disk sonra
+-- 0 olmaması normaldir: aktarma arka planda sürer.
 
--- High redundancy'li HC sunucularda default
--- write-back'tir. Flash bozulursa veri, ASM'nin
--- diğer cell'lerdeki kopyalarından tamamlanır.
+-- Flash bozulursa dirty veri ne olur?
+-- ASM aynı verinin kopyasını başka cell'lerde tutar;
+-- eksik kısım o kopyalardan tamamlanır.
 
 ========================================================================
-10 · Disk: seyrek kullanılan veri   [DB server · nereden okundu?]
+11 · Hangi mod? Karşılaştırma ve geçiş   [cel01 · mod değiştirmek]
+========================================================================
+# High redundancy'li sistemlerde ve Extreme Flash'ta default write-back'tir; yazması yoğun sistemlerin çoğu bundan yararlanır.
+# Mod cell bazında ayarlanır. Geçiş flash cache'i boşaltır: cell'ler tek tek, yoğun olmayan saatte yapılmalıdır.
+
+-- WriteThrough -> WriteBack (11.2.3.3.1 ve üstü)
+-- Önce bütün disk'ler NORMAL olmalı
+CellCLI> DROP FLASHCACHE
+CellCLI> ALTER CELL flashCacheMode=writeback
+CellCLI> CREATE FLASHCACHE ALL
+
+-- WriteBack -> WriteThrough: önce dirty veri disk'e
+CellCLI> ALTER FLASHCACHE ALL FLUSH
+-- Flush bitmeden devam etmeyin. Sonrası CELLSRV'yi
+-- durdurmayı gerektirir: sürümünüzün dokümanını izleyin.
+
+-- Cache boşaldığı için okumalar bir süre yavaşlar.
+
+-- ExaCC / ExaDB'de storage server'ları Oracle yönetir;
+-- modu yalnızca LIST CELL ile görüntüleyin.
+
+========================================================================
+12 · Flash Cache'e ne girer, ne girmez?   [DB server · CELL_FLASH_CACHE]
+========================================================================
+# Kararı Exadata verir: sık okunan block'lar ve scan'ler girer; backup ve bir kez okunacak büyük temp yazmaları genelde atlanır.
+# CELL_FLASH_CACHE ile segment bazında yön verebilirsiniz: KEEP öncelik verir, NONE hiç almaz. Çoğu tablo için DEFAULT yeterlidir.
+
+SQL> ALTER TABLE orders
+     STORAGE (CELL_FLASH_CACHE KEEP);
+
+SQL> SELECT table_name, cell_flash_cache
+     FROM user_tables WHERE table_name = 'ORDERS';
+    | TABLE_NAME   CELL_FLASH_CACHE
+    | ORDERS       KEEP
+
+    | DEFAULT   Exadata karar verir (önerilen)
+    | KEEP      öncelikli; diğerlerinin yerini daraltır
+    | NONE      flash cache'e alınmaz
+
+-- Smart Scan da flash'tan beslenir: CELLSRV veriyi
+-- flash ve disk'ten okur, filtreler, sonucu yollar.
+-- KEEP, "bu tablo hep flash'ta" garantisi değildir.
+
+========================================================================
+13 · Disk: seyrek kullanılan veri   [DB server · nereden okundu?]
 ========================================================================
 # B11 hiçbir cache'te yok, disk'ten okunur: kafa hareket eder, milisaniyeler sürer. CELLSRV block'u gönderir.
 # Exadata uygun görürse block'u Flash Cache'e de koyar; sonraki okuma flash'tan gelir.
@@ -235,7 +299,7 @@ SQL> SELECT event, total_waits,
 -- veri de flash üzerinde durur.
 
 ========================================================================
-11 · Disk: kalıcı yer ve kapasite   [DB server · kapasite]
+14 · Disk: kalıcı yer ve kapasite   [DB server · kapasite]
 ========================================================================
 # Database dosyaları grid disk'lerin üzerindeki ASM disk group'larında durur. PMEM ve Flash Cache bu kapasiteye eklenmez.
 # ASM her veriyi farklı storage server'larda 2 (NORMAL) ya da 3 (HIGH) kopya tutar; bir sunucu kaybedilse de veri erişilebilir kalır.
@@ -254,7 +318,7 @@ SQL> SELECT name, type, total_mb/1024 raw_gb,
 -- HIGH'da 1 TB veri, 3 TB ham alan kullanır.
 
 ========================================================================
-12 · PMEM'den XRMEM'e: X10M ve sonrası   [cel01 · nesillere göre]
+15 · PMEM'den XRMEM'e: X10M ve sonrası   [cel01 · nesillere göre]
 ========================================================================
 # X10M ile PMEM'in yerini normal DRAM aldı. RDMA ile doğrudan okuma aynı kaldı; 23.1'den itibaren hepsinin ortak adı XRMEM.
 # Görseldeki "PMEM" kutusunu yeni donanımda "XRMEM" diye okuyun. DRAM kalıcı değildir ama cache yalnızca kopya tuttuğu için veri kaybolmaz.
@@ -275,7 +339,7 @@ CellCLI> LIST XRMEMCACHE DETAIL
 -- İstatistikler: cell pmem ... / cell xrmem ...
 
 ========================================================================
-13 · Hepsi bir arada: bir okumanın yolu   [DB server · özet]
+16 · Hepsi bir arada: bir okumanın yolu   [DB server · özet]
 ========================================================================
 # Sıra hep aynı: buffer cache, PMEM / XRMEM (RDMA), Flash, Disk. Üst katmanda bulunan veri için alttakine inilmez.
 # Hangi katmanın ne kadar çalıştığını AWR'da ya da yandaki sorguyla görebilirsiniz.
