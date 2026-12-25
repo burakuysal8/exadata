@@ -24,6 +24,16 @@ const FILES=[
   ['Rapor script\'leri (SQL)',[
     ['smart-scan-report.sql','Smart Scan raporu',1],
     ['smart-scan-report-awr.sql','Smart Scan raporu (AWR)',1]]]];
+/* Sayfanın sağ üstündeki linkler: o konunun scriptleri. Scriptler sayfasındaki bölüm id'lerine gider. */
+const S='egitim-scriptleri.html#',T='Bu konunun scriptleri →',K=['#k1','Komutlar ↓'];
+const TOPIC={
+  'software-architecture-flow.html':[[S+'smart-scan',T]],
+  'storage-entities-flow.html':[[S+'asm',T]],
+  'storage-tiers-flow.html':[[S+'flash',T]],
+  'smart-scan-flow.html':[[S+'smart-scan',T]],
+  'iorm.html':[K,[S+'exacc-iorm',T]],
+  'bulk-data-loading.html':[K,[S+'external-table',T]],
+  'backup-recovery.html':[K]};
 const header=document.querySelector('header.top');if(!header)return;
 const here=location.pathname.split('/').pop()||'index.html';
 const css=document.createElement('style');
@@ -41,6 +51,12 @@ header.top>span{display:none}
 .menu .panel h2{margin:10px 10px 4px;font:700 12px/1.3 Inter,Arial,sans-serif;color:#E09A00}
 .menu .panel a{display:block;padding:11px 10px;border-radius:8px;white-space:normal}
 .menu .pages,.menu .mini{display:none}
+.topic{position:absolute;right:max(2vw,10px);top:63px;z-index:4;display:flex;flex-direction:column;align-items:flex-end;gap:6px;font:600 13px/1 Inter,Arial,sans-serif}
+.topic a{display:flex;align-items:center;height:32px;padding:0 12px;border-radius:16px;background:#FFFDF7;border:1px solid #B9770E;color:#7A4A00;text-decoration:none;white-space:nowrap}
+.topic a:hover{background:#E09A00;color:#14213D}
+.topic a:focus-visible{outline:3px solid #14213D;outline-offset:1px}
+@media(max-width:1230px){.topic.notes{position:static;flex-direction:row;justify-content:flex-end;padding:10px max(2vw,10px) 0}}
+@media(max-height:480px){.topic:not(.notes){display:none}}
 @media(max-width:1260px){.menu>a,.menu .full{display:none}.menu .pages{display:block}.menu .mini{display:inline}}`;
 document.head.appendChild(css);
 const cur=h=>h===here?' aria-current="page"':'';
@@ -50,6 +66,11 @@ nav.innerHTML=PAGES.map(p=>`<a href="${p[0]}" title="${p[2]}"${cur(p[0])}>${p[1]
   +'<div class="panel" id="menu-panel" hidden><div class="pages"><h2>Sayfalar</h2>'+PAGES.map(p=>`<a href="${p[0]}"${cur(p[0])}>${p[2]}</a>`).join('')+'</div>'
   +FILES.map(g=>`<h2>${g[0]}</h2>`+g[1].map(f=>`<a href="${f[0]}"${f[2]?' download':''}>${f[1]}</a>`).join('')).join('')+'</div>';
 header.appendChild(nav);
+if(TOPIC[here]){
+  const t=document.createElement('nav');t.className='topic'+(here.includes('-flow')?'':' notes');t.setAttribute('aria-label','Bu konunun scriptleri');
+  t.innerHTML=TOPIC[here].map(l=>`<a href="${l[0]}">${l[1]}</a>`).join('');
+  t.addEventListener('keydown',e=>e.stopPropagation());
+  header.after(t)}
 const btn=nav.querySelector('button'),panel=nav.querySelector('.panel');
 const open=v=>{panel.hidden=!v;btn.setAttribute('aria-expanded',v)};
 btn.onclick=()=>open(panel.hidden);
