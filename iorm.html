@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exadata IORM: kısa notlar</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500..700&family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ECEAE3;color:#14213D;font:17px/1.6 Inter,Arial,sans-serif}
+header.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:12px;padding:0 max(2vw,10px);background:#14213D;color:#F7F6F2}
+header.top b{font:700 17px Space Grotesk,Arial,sans-serif;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{max-width:860px;margin:0 auto;padding:40px 20px 64px}
+h1,main h2,main h3{font-family:Space Grotesk,Arial,sans-serif;line-height:1.2}
+h1{margin:0 0 10px;font-size:clamp(28px,5vw,40px)}
+main h2{margin:48px 0 12px;font-size:25px}
+main h3{margin:0 0 4px;font-size:20px}
+p{margin:0 0 12px}
+main a{color:#8A5600;font-weight:600}
+main a:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:#FFFEFB}
+th,td{padding:10px 14px;border:1px solid #DDD9CE;text-align:left;vertical-align:top;font-size:16px}
+th{background:#14213D;color:#F7F6F2}
+kbd,code{font:14px JetBrains Mono,Consolas,monospace}
+kbd{padding:2px 7px;border:1px solid #BDB8AA;border-radius:5px;background:#FFFEFB;white-space:nowrap}
+pre{margin:0 0 14px;padding:14px 16px;border-radius:8px;background:#0B1426;color:#E8EDF6;overflow-x:auto}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:15px;color:#4A5568}
+.toc{columns:2;column-gap:36px;margin:0;padding:0;list-style:none}
+.toc li{break-inside:avoid;padding:3px 0}
+.toc a{font-weight:400}
+main>h3{margin-top:24px}
+pre code{font-variant-ligatures:none}
+main section{margin-top:52px}
+main section>h2{margin:0;padding-top:22px;border-top:3px solid #14213D}
+article{margin-top:32px;scroll-margin-top:76px}
+.where{margin:0 0 6px;font-size:14px;color:#4A5568}
+.where .w{color:#A3260F;font-weight:700}
+.code{position:relative}
+.code pre{padding:48px 16px 14px;font-size:14px;line-height:1.5}
+.code button{position:absolute;right:8px;top:8px;height:32px;padding:0 12px;border-radius:6px;border:1px solid #51607A;background:#1C2A45;color:#F7F6F2;font:600 13px Inter,Arial,sans-serif;cursor:pointer}
+.code button:hover{background:#2B3C5E}
+.code button:focus-visible{outline:3px solid #E09A00}
+@media(max-width:640px){.toc{columns:1}}
+.steps{margin:18px 0 0;padding:0 0 0 24px}
+.steps li{padding:4px 0 4px 6px}
+.steps li::marker{font-weight:700;color:#8A5600}
+figure{margin:26px 0 0;padding:20px;background:#FFFEFB;border:1px solid #DDD9CE;border-radius:10px}
+figcaption{margin-top:14px;font-size:15px;color:#4A5568}
+.bar{display:flex;height:44px;margin:4px 0 16px;border-radius:6px;overflow:hidden;font:700 15px Space Grotesk,Arial,sans-serif}
+.bar span{display:grid;place-items:center;min-width:0;white-space:nowrap}
+.p{background:#14213D;color:#FFF}.t{background:#E09A00;color:#14213D}.d{background:#1E7461;color:#FFF}
+.lbl{margin:0;font-size:15px;font-weight:600}
+td code{white-space:nowrap}
+</style></head><body>
+<header class="top"><b>Exadata IORM</b></header>
+<script src="menu.js"></script>
+<main>
+<h1>IORM: I/O'dan kim ne kadar pay alır?</h1>
+<p>Aynı cell'leri birden çok database kullanınca birinin büyük raporu diğerinin OLTP'sini yavaşlatabilir. I/O Resource Management (IORM) bu paylaşımı cell'in içinde yönetir.</p>
+
+<section><h2>Nasıl çalışır?</h2>
+<ol class="steps">
+<li>Database, cell'e gönderdiği her I/O isteğine <b>kimliğini ekler</b>: database adı, consumer group ve I/O tipi.</li>
+<li>CELLSRV istekleri database ve consumer group'a göre <b>ayrı kuyruklara</b> koyar.</li>
+<li>IORM sıradaki isteği <b>plandaki paylara göre</b> seçip flash'a ya da disk'e gönderir.</li>
+<li>Redo ve control file yazmaları her zaman kullanıcı I/O'sunun <b>önüne geçer</b>.</li>
+</ol>
+<figure>
+<p class="lbl">Üçü de yoğun: PROD 8, TEST 2, DEV 1 pay</p>
+<div class="bar"><span class="p" style="flex:8">%73</span><span class="t" style="flex:2">%18</span><span class="d" style="flex:1">%9</span></div>
+<p class="lbl">PROD boşta: TEST ve DEV hepsini kullanır</p>
+<div class="bar" style="margin-bottom:0"><span class="t" style="flex:2">%67</span><span class="d" style="flex:1">%33</span></div>
+<figcaption>Pay yalnızca yarış varken devreye girer; boş kapasite boşa gitmez. Bunun istisnası <code>limit</code>: boş yer olsa da aşılmaz.</figcaption>
+</figure>
+</section>
+
+<section><h2>Hangi plan neyi paylaştırır?</h2>
+<div class="wrap" style="margin-top:16px"><table>
+<tr><th>Paylaşan</th><th>Plan</th><th>Nerede tanımlanır?</th></tr>
+<tr><td>Bir database içindeki iş tipleri</td><td>Database resource plan (consumer group)</td><td>DB: <code>DBMS_RESOURCE_MANAGER</code></td></tr>
+<tr><td>Bir CDB içindeki PDB'ler</td><td>CDB resource plan</td><td>CDB root: <code>DBMS_RESOURCE_MANAGER</code></td></tr>
+<tr><td>Farklı database'ler</td><td><code>dbplan</code></td><td>Her cell: CellCLI</td></tr>
+<tr><td>Farklı cluster'lar</td><td><code>clusterplan</code></td><td>Her cell: CellCLI</td></tr>
+</table></div>
+<p style="margin-top:14px">Exadata'da tek database varsa cell'de plan yazmaya gerek yoktur; database içindeki plan yeterlidir.</p>
+</section>
+
+<section><h2>Objective: IORM neye öncelik versin?</h2>
+<div class="wrap" style="margin-top:16px"><table>
+<tr><th>Değer</th><th>Ne yapar?</th><th>Ne zaman?</th></tr>
+<tr><td><code>auto</code></td><td>Yüke ve planlara bakıp uygun olanı kendisi seçer</td><td>Çoğu sistem; Oracle'ın önerisi</td></tr>
+<tr><td><code>low_latency</code></td><td>Gecikmeyi düşürür, throughput azalabilir</td><td>Kritik OLTP</td></tr>
+<tr><td><code>balanced</code></td><td>İkisi arasında denge kurar</td><td>OLTP ve rapor bir arada</td></tr>
+<tr><td><code>high_throughput</code></td><td>Throughput'u artırır, gecikme yükselebilir</td><td>Data warehouse</td></tr>
+<tr><td><code>basic</code></td><td>Yalnızca küçük I/O'ları aşırı gecikmeden korur; <b>planlar tam uygulanmaz</b></td><td>Plan kullanılmıyorsa</td></tr>
+</table></div>
+</section>
+
+<section><h2>Komutlar</h2>
+<p style="margin-top:12px">Düz metin hali: <a href="iorm-commands.txt">iorm-commands.txt</a>. Satır sonundaki <code>-</code>, CellCLI'da komutun alt satırda sürdüğünü gösterir. Her <code>dbplan</code> komutu öncekinin yerine geçer; tüm database'leri tek komutta yazın.</p>
+<article id="k1"><h3>1. Mevcut planı görmek</h3><p class="where">Nerede: Cell · yalnızca okur</p><p>Objective'i, tanımlı dbplan'ı ve planın aktif olup olmadığını gösterir. Her zaman buradan başlayın.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CellCLI&gt; LIST IORMPLAN DETAIL</code></pre></div></article>
+<article id="k2"><h3>2. Çalışma biçimini seçmek</h3><p class="where">Nerede: Cell · <span class="w">değişiklik yapar</span></p><p>IORM'un gecikme ile throughput arasındaki tercihini belirler. İkinci komut aynı ayarı tüm cell'lere uygular.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CellCLI&gt; ALTER IORMPLAN objective=auto
+
+dcli -g cell_group -l celladmin "cellcli -e alter iormplan objective=auto"</code></pre></div></article>
+<article id="k3"><h3>3. Database'lere pay vermek</h3><p class="where">Nerede: Cell · <span class="w">değişiklik yapar</span></p><p>share 1-32 arasıdır ve göreli önemi belirtir, yüzde değildir. DEFAULT, listede olmayan tüm database'ler için geçerlidir. name olarak db_unique_name yazılır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CellCLI&gt; ALTER IORMPLAN                       -
+         dbplan=((name=prod, share=8),        -
+                 (name=test, share=2),        -
+                 (name=DEFAULT, share=1))</code></pre></div></article>
+<article id="k4"><h3>4. Üst sınır koymak</h3><p class="where">Nerede: Cell · <span class="w">değişiklik yapar</span></p><p>limit yüzdedir ve boş kapasite olsa bile aşılmaz. Adil paylaşım için share yeterlidir; limit'i "bu database en fazla bu kadar kullansın" demek için verin, çok düşük tutmayın.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CellCLI&gt; ALTER IORMPLAN                       -
+         dbplan=((name=prod, share=8),        -
+                 (name=dev, share=1, limit=30), -
+                 (name=DEFAULT, share=2))</code></pre></div></article>
+<article id="k5"><h3>5. Flash cache alanını paylaştırmak</h3><p class="where">Nerede: Cell · <span class="w">değişiklik yapar</span></p><p>flashcachemin garanti edilen en az alan, flashcachesize aşılamayan üst sınırdır. flashcache=off, o database'in flash cache kullanmasını engeller.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CellCLI&gt; ALTER IORMPLAN                                            -
+         dbplan=((name=prod, share=8, flashcachemin=4T),           -
+                 (name=dev, share=1, flashcachesize=500G),         -
+                 (name=test, share=1, flashcache=off),             -
+                 (name=DEFAULT, share=1))</code></pre></div></article>
+<article id="k6"><h3>6. Çok sayıda database için profil</h3><p class="where">Nerede: Cell ve DB · <span class="w">değişiklik yapar</span></p><p>Her database'e ayrı satır yazmak yerine birkaç profil tanımlanır; database profilini parametreyle seçer. Parametre restart ister.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CellCLI&gt; ALTER IORMPLAN                                -
+         dbplan=((name=gold, share=10, type=profile),  -
+                 (name=silver, share=5, type=profile), -
+                 (name=bronze, share=1, type=profile))
+
+SQL&gt; ALTER SYSTEM SET db_performance_profile=gold SCOPE=SPFILE;</code></pre></div></article>
+<article id="k7"><h3>7. PDB'ler arasında paylaştırmak</h3><p class="where">Nerede: CDB root · <span class="w">değişiklik yapar</span></p><p>CDB resource plan hem CPU'yu hem I/O'yu paylaştırır. Plan cell'lere kendiliğinden gönderilir, cell'de ayrıca bir şey yazılmaz.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>BEGIN
+  DBMS_RESOURCE_MANAGER.CREATE_PENDING_AREA();
+  DBMS_RESOURCE_MANAGER.CREATE_CDB_PLAN(plan =&gt; 'CDB_PLAN');
+  DBMS_RESOURCE_MANAGER.CREATE_CDB_PLAN_DIRECTIVE(
+    plan =&gt; 'CDB_PLAN', pluggable_database =&gt; 'SALESPDB',
+    shares =&gt; 3, utilization_limit =&gt; 100);
+  DBMS_RESOURCE_MANAGER.CREATE_CDB_PLAN_DIRECTIVE(
+    plan =&gt; 'CDB_PLAN', pluggable_database =&gt; 'REPPDB',
+    shares =&gt; 1, utilization_limit =&gt; 75);
+  DBMS_RESOURCE_MANAGER.VALIDATE_PENDING_AREA();
+  DBMS_RESOURCE_MANAGER.SUBMIT_PENDING_AREA();
+END;
+/
+ALTER SYSTEM SET resource_manager_plan = 'CDB_PLAN';</code></pre></div></article>
+<article id="k8"><h3>8. Planı kaldırmak</h3><p class="where">Nerede: Cell · <span class="w">değişiklik yapar</span></p><p>Database paylarını siler; database'ler yeniden eşit paya döner. Objective değişmez.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CellCLI&gt; ALTER IORMPLAN dbplan=""</code></pre></div></article>
+<article id="k9"><h3>9. ExaCC'de aynı işlem</h3><p class="where">Nerede: ExaCC · DB node · <span class="w">ikinci komut değişiklik yapar</span></p><p>Cell'e doğrudan girilemez ama IORM ExaCLI ile yönetilir. Aynı komut her cell için ayrı ayrı çalıştırılır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>exacli -c cloud_user_CLUSTERADI@CELL_IP -e 'list iormplan detail'
+exacli -c cloud_user_CLUSTERADI@CELL_IP -e 'alter iormplan objective=auto'</code></pre></div></article>
+</section>
+
+<section><h2>İşe yaradığını nasıl anlarız?</h2>
+<p style="margin-top:12px">AWR raporunun Exadata bölümünde <b>Top Databases by IO Requests</b> tablosuna bakın. Hangi database'in ne kadar I/O yaptığını, detay tablosu da ortalama <b>queue time</b>'ı gösterir. Queue time yüksekse IORM o database'i bekletiyordur: düşük paylı database'de beklenen budur, PROD'da görüyorsanız payları gözden geçirin.</p>
+</section>
+
+<section><h2>Dikkat</h2>
+<ul>
+<li>IORM her cell'de ayrı durur. <b>Tüm cell'lerde aynı plan</b> olmalı.</li>
+<li>Bir <code>dbplan</code> içinde <code>share</code> ile <code>level/allocation</code> karıştırılamaz. Yeni planlarda <code>share</code> kullanın.</li>
+<li>CPU darboğazını IORM çözmez; yalnızca I/O yarışını düzenler.</li>
+</ul>
+<h3 style="margin-top:22px">Eski dokümanlarda farklı görebilecekleriniz</h3>
+<ul>
+<li>Varsayılan objective eskiden <code>basic</code> idi, 21.2.0'dan beri <code>auto</code>.</li>
+<li>Category plan (<code>catplan</code>) 25.1.0'da kaldırıldı.</li>
+<li><code>flashcachelimit</code> (aşılabilen sınır) 26.1.0'dan beri önerilmiyor; yerine <code>flashcachesize</code>.</li>
+<li><code>pmemcache</code> ayarlarının adı 23.1.0'dan beri <code>xrmemcache</code>.</li>
+</ul>
+</section>
+<footer>Kaynak: eğitimin IORM sunumu ve <a href="https://docs.oracle.com/en/engineered-systems/exadata-database-machine/sagug/alter-iormplan.html">Oracle: ALTER IORMPLAN</a>.</footer>
+</main>
+<script>
+document.querySelectorAll('.code button').forEach(b=>b.onclick=async()=>{const c=b.nextElementSibling.textContent;let ok=true;
+  try{await navigator.clipboard.writeText(c)}catch(e){ok=false;const r=document.createRange();r.selectNodeContents(b.nextElementSibling);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+  b.textContent=ok?'Kopyalandı':'Seçildi, Ctrl+C';setTimeout(()=>b.textContent='Kopyala',1800)});
+</script>
+</body></html>

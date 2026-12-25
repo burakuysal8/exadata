@@ -1,0 +1,79 @@
+IORM komutları
+https://burakuysal8.github.io/exadata/iorm.html
+
+
+-- 1. Mevcut planı görmek
+-- Nerede: Cell · yalnızca okur
+-- Amaç  : Objective'i, tanımlı dbplan'ı ve planın aktif olup olmadığını gösterir. Her zaman buradan başlayın.
+CellCLI> LIST IORMPLAN DETAIL
+
+-- 2. Çalışma biçimini seçmek
+-- Nerede: Cell · değişiklik yapar
+-- Amaç  : IORM'un gecikme ile throughput arasındaki tercihini belirler. İkinci komut aynı ayarı tüm cell'lere uygular.
+CellCLI> ALTER IORMPLAN objective=auto
+
+dcli -g cell_group -l celladmin "cellcli -e alter iormplan objective=auto"
+
+-- 3. Database'lere pay vermek
+-- Nerede: Cell · değişiklik yapar
+-- Amaç  : share 1-32 arasıdır ve göreli önemi belirtir, yüzde değildir. DEFAULT, listede olmayan tüm database'ler için geçerlidir. name olarak db_unique_name yazılır.
+CellCLI> ALTER IORMPLAN                       -
+         dbplan=((name=prod, share=8),        -
+                 (name=test, share=2),        -
+                 (name=DEFAULT, share=1))
+
+-- 4. Üst sınır koymak
+-- Nerede: Cell · değişiklik yapar
+-- Amaç  : limit yüzdedir ve boş kapasite olsa bile aşılmaz. Adil paylaşım için share yeterlidir; limit'i "bu database en fazla bu kadar kullansın" demek için verin, çok düşük tutmayın.
+CellCLI> ALTER IORMPLAN                       -
+         dbplan=((name=prod, share=8),        -
+                 (name=dev, share=1, limit=30), -
+                 (name=DEFAULT, share=2))
+
+-- 5. Flash cache alanını paylaştırmak
+-- Nerede: Cell · değişiklik yapar
+-- Amaç  : flashcachemin garanti edilen en az alan, flashcachesize aşılamayan üst sınırdır. flashcache=off, o database'in flash cache kullanmasını engeller.
+CellCLI> ALTER IORMPLAN                                            -
+         dbplan=((name=prod, share=8, flashcachemin=4T),           -
+                 (name=dev, share=1, flashcachesize=500G),         -
+                 (name=test, share=1, flashcache=off),             -
+                 (name=DEFAULT, share=1))
+
+-- 6. Çok sayıda database için profil
+-- Nerede: Cell ve DB · değişiklik yapar
+-- Amaç  : Her database'e ayrı satır yazmak yerine birkaç profil tanımlanır; database profilini parametreyle seçer. Parametre restart ister.
+CellCLI> ALTER IORMPLAN                                -
+         dbplan=((name=gold, share=10, type=profile),  -
+                 (name=silver, share=5, type=profile), -
+                 (name=bronze, share=1, type=profile))
+
+SQL> ALTER SYSTEM SET db_performance_profile=gold SCOPE=SPFILE;
+
+-- 7. PDB'ler arasında paylaştırmak
+-- Nerede: CDB root · değişiklik yapar
+-- Amaç  : CDB resource plan hem CPU'yu hem I/O'yu paylaştırır. Plan cell'lere kendiliğinden gönderilir, cell'de ayrıca bir şey yazılmaz.
+BEGIN
+  DBMS_RESOURCE_MANAGER.CREATE_PENDING_AREA();
+  DBMS_RESOURCE_MANAGER.CREATE_CDB_PLAN(plan => 'CDB_PLAN');
+  DBMS_RESOURCE_MANAGER.CREATE_CDB_PLAN_DIRECTIVE(
+    plan => 'CDB_PLAN', pluggable_database => 'SALESPDB',
+    shares => 3, utilization_limit => 100);
+  DBMS_RESOURCE_MANAGER.CREATE_CDB_PLAN_DIRECTIVE(
+    plan => 'CDB_PLAN', pluggable_database => 'REPPDB',
+    shares => 1, utilization_limit => 75);
+  DBMS_RESOURCE_MANAGER.VALIDATE_PENDING_AREA();
+  DBMS_RESOURCE_MANAGER.SUBMIT_PENDING_AREA();
+END;
+/
+ALTER SYSTEM SET resource_manager_plan = 'CDB_PLAN';
+
+-- 8. Planı kaldırmak
+-- Nerede: Cell · değişiklik yapar
+-- Amaç  : Database paylarını siler; database'ler yeniden eşit paya döner. Objective değişmez.
+CellCLI> ALTER IORMPLAN dbplan=""
+
+-- 9. ExaCC'de aynı işlem
+-- Nerede: ExaCC · DB node · ikinci komut değişiklik yapar
+-- Amaç  : Cell'e doğrudan girilemez ama IORM ExaCLI ile yönetilir. Aynı komut her cell için ayrı ayrı çalıştırılır.
+exacli -c cloud_user_CLUSTERADI@CELL_IP -e 'list iormplan detail'
+exacli -c cloud_user_CLUSTERADI@CELL_IP -e 'alter iormplan objective=auto'
