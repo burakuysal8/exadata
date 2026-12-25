@@ -247,11 +247,69 @@ AND  ( (s.owner = UPPER('&&sahip') AND s.segment_name = UPPER('&&tablo'))
                                      AND    table_name  = UPPER('&&tablo')) )
 ORDER  BY s.bytes DESC;
 
+-- 24. Flash cache WriteBack mi, WriteThrough mu?
+-- Nerede: CDB root · SYS
+-- Amaç  : Cell'e bağlanmadan her cell'in flash cache modunu ve yazılım sürümünü gösterir; ExaCC için yazıldı. WriteBack'te yazmalar da flash'a gider, WriteThrough'da flash yalnızca okumayı hızlandırır.
+SELECT c.cellname,
+       x.cell_adi,
+       x.flash_cache_mode,
+       x.surum
+FROM   v$cell_config c,
+       XMLTABLE('/cli-output/cell' PASSING XMLTYPE(c.confval)
+         COLUMNS cell_adi         VARCHAR2(64) PATH 'name',
+                 flash_cache_mode VARCHAR2(30) PATH 'flashCacheMode',
+                 surum            VARCHAR2(60) PATH 'releaseVersion') x
+WHERE  c.conftype = 'CELL'
+ORDER  BY c.cellname;
+
+-- 25. Yazmalar flash'a gidiyor mu?
+-- Nerede: DB
+-- Amaç  : Önceki sorgu boş gelirse modu dolaylı anlamak için. "physical write requests optimized" büyükse ve artıyorsa mod WriteBack'tir; sıfıra yakınsa büyük olasılıkla WriteThrough'dur.
+SELECT name, SUM(value) AS deger
+FROM   gv$sysstat
+WHERE  name IN ('physical write total IO requests',
+                'physical write requests optimized')
+GROUP  BY name;
+
+-- 26. Flash'ta olup diske yazılmamış veri (DB'den)
+-- Nerede: CDB root · SYS
+-- Amaç  : Cell'deki FC_BY_DIRTY metriğine en yakın bilgiyi database'den arar. Metrik adları belgelenmemiştir, bu yüzden isme göre arar. Boş gelirse AWR raporundaki Flash Cache Space Usage bölümüne bakın.
+SELECT cell_name,
+       metric_name,
+       metric_type,
+       metric_value,
+       CASE WHEN LOWER(metric_type) LIKE '%byte%'
+            THEN ROUND(metric_value/1024/1024) END AS mb
+FROM   v$cell_global
+WHERE  LOWER(metric_name) LIKE '%dirty%'
+OR     LOWER(metric_name) LIKE '%unflushed%'
+ORDER  BY metric_name, cell_name;
+
+-- 27. Diske yazılmamış veri çok mu? (cell'den)
+-- Nerede: On-prem, cell erişimi · CellCLI
+-- Amaç  : FC_BY_DIRTY değerini aynı cell'in flash boyutuna oranlayın. WriteBack'te yüksek oran tek başına arıza değildir. Asıl sorun işaretleri: FC_BY_STALE_DIRTY sıfırdan büyük, status normal değil, effectiveCacheSize size'dan küçük ya da CD_IO_UTIL sürekli yüksek.
+LIST FLASHCACHE ATTRIBUTES name, size, effectiveCacheSize, status
+LIST METRICCURRENT WHERE name LIKE 'FC_BY_.*'
+LIST METRICCURRENT WHERE name LIKE 'FC_IO_RQ_R.*_SEC'
+LIST METRICCURRENT WHERE name LIKE 'FC_IO_BY_DISK_WRITE.*'
+LIST METRICCURRENT WHERE name = 'CD_IO_UTIL'
+
+-- 28. Diske yazılmamış veri günden güne artıyor mu?
+-- Nerede: On-prem, cell'in shell'i
+-- Amaç  : Her günün saat 03:00 değerini listeler. Değer bir seviyede sabitlendiyse normaldir.
+cellcli -e list metrichistory FC_BY_DIRTY | grep T03:00:
+
+-- 29. Hangi cell modeli, kaç flash kart var?
+-- Nerede: On-prem, cell erişimi · DB server
+-- Amaç  : İki komut da bütün cell'leri tarar; cell_group, cell adlarının yazılı olduğu dosyadır. 3 cell'li eighth rack'te toplam 6, quarter rack'te 12 flash satırı beklenir. Eksik satır, devre dışı kalmış bir kart olabilir.
+dcli -g cell_group -l root "cellcli -e list cell attributes name,makeModel"
+dcli -g cell_group -l root "cellcli -e list celldisk attributes name,size where diskType=FlashDisk"
+
 ==============================================================================
 PMEM / XRMEM
 ==============================================================================
 
--- 24. Okumalar hangi katmandan geliyor?
+-- 30. Okumalar hangi katmandan geliyor?
 -- Nerede: DB
 -- Amaç  : XRMEM, RDMA ve flash'ın okumalardaki payını ve ortalama süresini gösterir. PMEM/XRMEM'in etkisini ölçmek için asıl bakılacak sorgu budur. Katman adları 19.15 ve sonrasında görünür.
 SELECT inst_id, event, total_waits,
@@ -263,7 +321,7 @@ WHERE  event LIKE 'cell single block physical read%'
    OR  event LIKE 'cell list of blocks physical read%'
 ORDER  BY inst_id, total_waits DESC;
 
--- 25. Aynı dağılımın saatlik geçmişi
+-- 31. Aynı dağılımın saatlik geçmişi
 -- Nerede: CDB root · Diagnostics Pack
 -- Amaç  : Tek block okumaların katmanlara dağılımını son 7 gün için snapshot snapshot gösterir. Yavaşlamanın hangi saatte ve hangi katmanda başladığını bulmak için.
 WITH d AS (
@@ -287,7 +345,7 @@ FROM   d
 WHERE  waits > 0
 ORDER  BY end_interval_time, instance_number, waits DESC;
 
--- 26. Bu DB'de sayaçlar PMEM mi, XRMEM mi diyor?
+-- 32. Bu DB'de sayaçlar PMEM mi, XRMEM mi diyor?
 -- Nerede: DB
 -- Amaç  : Adlar DB sürümüne göre değişir. Sorguları uyarlamadan önce sisteminizdeki gerçek adları gösterir.
 SELECT inst_id, name, value
@@ -297,11 +355,56 @@ WHERE  LOWER(name) LIKE '%pmem%'
    OR  LOWER(name) LIKE '%rdma%'
 ORDER  BY inst_id, name;
 
+-- 33. PMEM / XRMEM ne kadar, hangi modda?
+-- Nerede: On-prem, cell erişimi · CellCLI
+-- Amaç  : İlk satır modül başına kapasiteyi, diğerleri cache boyutunu ve modunu verir. Cell yazılımınızın sürümüne uyan bölümü çalıştırın. X11M-Base'de bu katman yoktur.
+LIST CELLDISK ATTRIBUTES name, diskType, size
+-- 23.1 ve sonrası
+LIST XRMEMCACHE ATTRIBUTES name, size, effectiveCacheSize, status
+LIST CELL ATTRIBUTES name, releaseVersion, xrmemCacheMode
+-- 23.1 öncesi
+LIST PMEMCACHE ATTRIBUTES name, size, effectiveCacheSize, status
+LIST CELL ATTRIBUTES name, releaseVersion, pmemCacheMode
+
+==============================================================================
+External table
+==============================================================================
+
+-- 34. Bu tablo external mı, normal mi?
+-- Nerede: DB
+-- Amaç  : External table'ın verisi database dışındaki dosyadadır; index oluşturulamaz, Smart Scan ve storage index'ten yararlanmaz. Satır gelmezse o ad bir tabloya ait değildir, view ya da synonym olabilir.
+SELECT t.owner,
+       t.table_name,
+       CASE WHEN e.table_name IS NOT NULL THEN 'EXTERNAL' ELSE 'NORMAL' END AS tur,
+       e.type_name              AS okuma_yontemi,
+       e.default_directory_name AS dizin
+FROM   dba_tables t
+LEFT   JOIN dba_external_tables e
+       ON  e.owner = t.owner
+       AND e.table_name = t.table_name
+WHERE  t.owner = UPPER('&sema')
+AND    t.table_name = UPPER('&tablo');
+
+-- 35. Tüm external table'lar hangi dosyaları okuyor?
+-- Nerede: DB
+-- Amaç  : Database'deki external table'ları, sunucudaki dizinleri ve dosya adlarıyla listeler.
+SELECT e.owner, e.table_name, e.type_name,
+       NVL(l.directory_name, e.default_directory_name) AS dizin,
+       d.directory_path,
+       l.location AS dosya
+FROM   dba_external_tables e
+LEFT   JOIN dba_external_locations l
+       ON  l.owner = e.owner
+       AND l.table_name = e.table_name
+LEFT   JOIN dba_directories d
+       ON  d.directory_name = NVL(l.directory_name, e.default_directory_name)
+ORDER  BY e.owner, e.table_name, l.location;
+
 ==============================================================================
 Sistem, ASM ve cell
 ==============================================================================
 
--- 27. DB hangi Exadata modelinde çalışıyor?
+-- 36. DB hangi Exadata modelinde çalışıyor?
 -- Nerede: DB
 -- Amaç  : Cell'lere bağlanmadan model ve cell yazılım sürümünü gösterir. Birden fazla Exadata varken çıktının hangisinden geldiğini ayırmaya yarar.
 SELECT (SELECT name FROM v$database) AS db_name, cellname,
@@ -310,7 +413,7 @@ SELECT (SELECT name FROM v$database) AS db_name, cellname,
 FROM   v$cell_config
 WHERE  conftype = 'CELL';
 
--- 28. Disk group'larda gerçekten ne kadar yer var?
+-- 37. Disk group'larda gerçekten ne kadar yer var?
 -- Nerede: ASM ya da DB
 -- Amaç  : usable_gb, mirror kopyaları düşüldükten sonra yazılabilecek alandır. free_gb ham değerdir ve yanıltıcıdır.
 SELECT name, type,
@@ -321,12 +424,12 @@ SELECT name, type,
        offline_disks
 FROM   v$asm_diskgroup;
 
--- 29. Kaç control file var, nerede?
+-- 38. Kaç control file var, nerede?
 -- Nerede: DB
 -- Amaç  : Control file'ın tek kopya mı, çoklu mu olduğunu gösterir.
 SELECT inst_id, name FROM gv$controlfile ORDER BY inst_id, name;
 
--- 30. AWR sorgusu neden boş geliyor?
+-- 39. AWR sorgusu neden boş geliyor?
 -- Nerede: DB
 -- Amaç  : Hangi container'da olduğunuzu, AWR'da hangi DBID için snapshot bulunduğunu ve pack ayarını tek satırda gösterir.
 SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS con_name,
@@ -344,7 +447,7 @@ LEFT JOIN (
   GROUP  BY dbid
 ) h ON 1 = 1;
 
--- 31. ExaCC'de cell'e bağlanıp IORM ve flash cache'e bakmak
+-- 40. ExaCC'de cell'e bağlanıp IORM ve flash cache'e bakmak
 -- Nerede: ExaCC · grid kullanıcısı
 -- Amaç  : Cluster adını kendisi bulur, ExaCLI ile bağlanır; yalnızca okur. CELL_IP yerine cellip.ora'daki adreslerden birini yazın. cloud_user şifresi sorulur.
 cat /etc/oracle/cell/network-config/cellip.ora

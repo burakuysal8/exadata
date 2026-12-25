@@ -44,9 +44,9 @@ article{margin-top:32px;scroll-margin-top:76px}
 <script src="menu.js"></script>
 <main>
 <h1>Eğitimde çalıştırılan scriptler</h1>
-<p>31 script, her birinin üstünde ne amaçla yazıldığı ve nerede çalıştırılacağı ile. Hepsi düz metin olarak: <a href="egitim-scriptleri.txt">egitim-scriptleri.txt</a>.</p>
+<p>40 script, her birinin üstünde ne amaçla yazıldığı ve nerede çalıştırılacağı ile. Hepsi düz metin olarak: <a href="egitim-scriptleri.txt">egitim-scriptleri.txt</a>.</p>
 <p><code>&amp;</code> ile başlayan alanları Toad, SQL Developer ve SQL*Plus çalıştırırken sorar. Kırmızıyla <span style="color:#A3260F;font-weight:700">değişiklik yapar</span> yazanlar dışındakiler yalnızca okur. <b>Diagnostics Pack</b> ya da <b>Tuning Pack</b> yazanlar için o lisans gerekir.</p>
-<h3>Smart Scan ve Storage Index</h3><ul class="toc"><li><a href="#s1">1. Bir SQL Smart Scan yapmış mı?</a></li><li><a href="#s2">2. Storage index bu sorguda işe yaradı mı?</a></li><li><a href="#s3">3. Şu anda cell&#x27;den kim okuyor?</a></li><li><a href="#s4">4. Smart Scan neden kazanç sağlamıyor?</a></li><li><a href="#s5">5. Cell&#x27;lerde quarantine var mı?</a></li><li><a href="#s6">6. Index mi hızlı, Smart Scan mi?</a></li></ul><h3>SQL inceleme</h3><ul class="toc"><li><a href="#s7">7. SQL&#x27;in sql_id&#x27;sini ve maliyetini bulmak</a></li><li><a href="#s8">8. Gerçekten kullanılan plan</a></li><li><a href="#s9">9. Shared pool&#x27;dan çıkmış SQL&#x27;in planı</a></li><li><a href="#s10">10. Tahmini ve gerçek satır sayıları</a></li><li><a href="#s11">11. Uygulama hangi bind değerlerini gönderiyor?</a></li><li><a href="#s12">12. SQL Monitor raporu</a></li><li><a href="#s13">13. SQL&#x27;in kesilmemiş tam metni</a></li><li><a href="#s14">14. Şu anda ne çalışıyor, neyi bekliyor?</a></li><li><a href="#s15">15. Bir wait event&#x27;i kim üretiyor?</a></li><li><a href="#s16">16. Uygulamayı değiştirmeden SQL&#x27;e hint eklemek</a></li></ul><h3>Index</h3><ul class="toc"><li><a href="#s17">17. Bu index&#x27;i hangi SQL&#x27;ler kullanıyor?</a></li><li><a href="#s18">18. Tabloda hangi index&#x27;ler var, hangi kolonlarda?</a></li><li><a href="#s19">19. Index&#x27;i silmeden devre dışı bırakmak</a></li></ul><h3>Flash Cache</h3><ul class="toc"><li><a href="#s20">20. Okumaların yüzde kaçı flash&#x27;tan geliyor?</a></li><li><a href="#s21">21. Cache&#x27;ten en çok yararlanan 20 tablo ve index</a></li><li><a href="#s22">22. Bir tablonun okumaları cache&#x27;ten mi geliyor?</a></li><li><a href="#s23">23. Tabloya flash cache önceliği vermek (KEEP)</a></li></ul><h3>PMEM / XRMEM</h3><ul class="toc"><li><a href="#s24">24. Okumalar hangi katmandan geliyor?</a></li><li><a href="#s25">25. Aynı dağılımın saatlik geçmişi</a></li><li><a href="#s26">26. Bu DB&#x27;de sayaçlar PMEM mi, XRMEM mi diyor?</a></li></ul><h3>Sistem, ASM ve cell</h3><ul class="toc"><li><a href="#s27">27. DB hangi Exadata modelinde çalışıyor?</a></li><li><a href="#s28">28. Disk group&#x27;larda gerçekten ne kadar yer var?</a></li><li><a href="#s29">29. Kaç control file var, nerede?</a></li><li><a href="#s30">30. AWR sorgusu neden boş geliyor?</a></li><li><a href="#s31">31. ExaCC&#x27;de cell&#x27;e bağlanıp IORM ve flash cache&#x27;e bakmak</a></li></ul>
+<h3>Smart Scan ve Storage Index</h3><ul class="toc"><li><a href="#s1">1. Bir SQL Smart Scan yapmış mı?</a></li><li><a href="#s2">2. Storage index bu sorguda işe yaradı mı?</a></li><li><a href="#s3">3. Şu anda cell&#x27;den kim okuyor?</a></li><li><a href="#s4">4. Smart Scan neden kazanç sağlamıyor?</a></li><li><a href="#s5">5. Cell&#x27;lerde quarantine var mı?</a></li><li><a href="#s6">6. Index mi hızlı, Smart Scan mi?</a></li></ul><h3>SQL inceleme</h3><ul class="toc"><li><a href="#s7">7. SQL&#x27;in sql_id&#x27;sini ve maliyetini bulmak</a></li><li><a href="#s8">8. Gerçekten kullanılan plan</a></li><li><a href="#s9">9. Shared pool&#x27;dan çıkmış SQL&#x27;in planı</a></li><li><a href="#s10">10. Tahmini ve gerçek satır sayıları</a></li><li><a href="#s11">11. Uygulama hangi bind değerlerini gönderiyor?</a></li><li><a href="#s12">12. SQL Monitor raporu</a></li><li><a href="#s13">13. SQL&#x27;in kesilmemiş tam metni</a></li><li><a href="#s14">14. Şu anda ne çalışıyor, neyi bekliyor?</a></li><li><a href="#s15">15. Bir wait event&#x27;i kim üretiyor?</a></li><li><a href="#s16">16. Uygulamayı değiştirmeden SQL&#x27;e hint eklemek</a></li></ul><h3>Index</h3><ul class="toc"><li><a href="#s17">17. Bu index&#x27;i hangi SQL&#x27;ler kullanıyor?</a></li><li><a href="#s18">18. Tabloda hangi index&#x27;ler var, hangi kolonlarda?</a></li><li><a href="#s19">19. Index&#x27;i silmeden devre dışı bırakmak</a></li></ul><h3>Flash Cache</h3><ul class="toc"><li><a href="#s20">20. Okumaların yüzde kaçı flash&#x27;tan geliyor?</a></li><li><a href="#s21">21. Cache&#x27;ten en çok yararlanan 20 tablo ve index</a></li><li><a href="#s22">22. Bir tablonun okumaları cache&#x27;ten mi geliyor?</a></li><li><a href="#s23">23. Tabloya flash cache önceliği vermek (KEEP)</a></li><li><a href="#s24">24. Flash cache WriteBack mi, WriteThrough mu?</a></li><li><a href="#s25">25. Yazmalar flash&#x27;a gidiyor mu?</a></li><li><a href="#s26">26. Flash&#x27;ta olup diske yazılmamış veri (DB&#x27;den)</a></li><li><a href="#s27">27. Diske yazılmamış veri çok mu? (cell&#x27;den)</a></li><li><a href="#s28">28. Diske yazılmamış veri günden güne artıyor mu?</a></li><li><a href="#s29">29. Hangi cell modeli, kaç flash kart var?</a></li></ul><h3>PMEM / XRMEM</h3><ul class="toc"><li><a href="#s30">30. Okumalar hangi katmandan geliyor?</a></li><li><a href="#s31">31. Aynı dağılımın saatlik geçmişi</a></li><li><a href="#s32">32. Bu DB&#x27;de sayaçlar PMEM mi, XRMEM mi diyor?</a></li><li><a href="#s33">33. PMEM / XRMEM ne kadar, hangi modda?</a></li></ul><h3>External table</h3><ul class="toc"><li><a href="#s34">34. Bu tablo external mı, normal mi?</a></li><li><a href="#s35">35. Tüm external table&#x27;lar hangi dosyaları okuyor?</a></li></ul><h3>Sistem, ASM ve cell</h3><ul class="toc"><li><a href="#s36">36. DB hangi Exadata modelinde çalışıyor?</a></li><li><a href="#s37">37. Disk group&#x27;larda gerçekten ne kadar yer var?</a></li><li><a href="#s38">38. Kaç control file var, nerede?</a></li><li><a href="#s39">39. AWR sorgusu neden boş geliyor?</a></li><li><a href="#s40">40. ExaCC&#x27;de cell&#x27;e bağlanıp IORM ve flash cache&#x27;e bakmak</a></li></ul>
 <section><h2>Smart Scan ve Storage Index</h2>
 <article id="s1"><h3>1. Bir SQL Smart Scan yapmış mı?</h3><p class="where">Nerede: DB</p><p>Tek bir SQL'in okuduğu veriyi, bunun ne kadarının Smart Scan'e uygun olduğunu ve cell'lerden ne kadarının döndüğünü gösterir. eligible_mb 0 ise SQL Smart Scan yapmamıştır.</p>
 <div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id, sql_id, child_number, executions,
@@ -214,9 +214,49 @@ AND  ( (s.owner = UPPER('&amp;&amp;sahip') AND s.segment_name = UPPER('&amp;&amp
                                      WHERE  table_owner = UPPER('&amp;&amp;sahip')
                                      AND    table_name  = UPPER('&amp;&amp;tablo')) )
 ORDER  BY s.bytes DESC;</code></pre></div></article>
+<article id="s24"><h3>24. Flash cache WriteBack mi, WriteThrough mu?</h3><p class="where">Nerede: CDB root · SYS</p><p>Cell'e bağlanmadan her cell'in flash cache modunu ve yazılım sürümünü gösterir; ExaCC için yazıldı. WriteBack'te yazmalar da flash'a gider, WriteThrough'da flash yalnızca okumayı hızlandırır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT c.cellname,
+       x.cell_adi,
+       x.flash_cache_mode,
+       x.surum
+FROM   v$cell_config c,
+       XMLTABLE('/cli-output/cell' PASSING XMLTYPE(c.confval)
+         COLUMNS cell_adi         VARCHAR2(64) PATH 'name',
+                 flash_cache_mode VARCHAR2(30) PATH 'flashCacheMode',
+                 surum            VARCHAR2(60) PATH 'releaseVersion') x
+WHERE  c.conftype = 'CELL'
+ORDER  BY c.cellname;</code></pre></div></article>
+<article id="s25"><h3>25. Yazmalar flash&#x27;a gidiyor mu?</h3><p class="where">Nerede: DB</p><p>Önceki sorgu boş gelirse modu dolaylı anlamak için. "physical write requests optimized" büyükse ve artıyorsa mod WriteBack'tir; sıfıra yakınsa büyük olasılıkla WriteThrough'dur.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT name, SUM(value) AS deger
+FROM   gv$sysstat
+WHERE  name IN ('physical write total IO requests',
+                'physical write requests optimized')
+GROUP  BY name;</code></pre></div></article>
+<article id="s26"><h3>26. Flash&#x27;ta olup diske yazılmamış veri (DB&#x27;den)</h3><p class="where">Nerede: CDB root · SYS</p><p>Cell'deki FC_BY_DIRTY metriğine en yakın bilgiyi database'den arar. Metrik adları belgelenmemiştir, bu yüzden isme göre arar. Boş gelirse AWR raporundaki Flash Cache Space Usage bölümüne bakın.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT cell_name,
+       metric_name,
+       metric_type,
+       metric_value,
+       CASE WHEN LOWER(metric_type) LIKE '%byte%'
+            THEN ROUND(metric_value/1024/1024) END AS mb
+FROM   v$cell_global
+WHERE  LOWER(metric_name) LIKE '%dirty%'
+OR     LOWER(metric_name) LIKE '%unflushed%'
+ORDER  BY metric_name, cell_name;</code></pre></div></article>
+<article id="s27"><h3>27. Diske yazılmamış veri çok mu? (cell&#x27;den)</h3><p class="where">Nerede: On-prem, cell erişimi · CellCLI</p><p>FC_BY_DIRTY değerini aynı cell'in flash boyutuna oranlayın. WriteBack'te yüksek oran tek başına arıza değildir. Asıl sorun işaretleri: FC_BY_STALE_DIRTY sıfırdan büyük, status normal değil, effectiveCacheSize size'dan küçük ya da CD_IO_UTIL sürekli yüksek.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>LIST FLASHCACHE ATTRIBUTES name, size, effectiveCacheSize, status
+LIST METRICCURRENT WHERE name LIKE 'FC_BY_.*'
+LIST METRICCURRENT WHERE name LIKE 'FC_IO_RQ_R.*_SEC'
+LIST METRICCURRENT WHERE name LIKE 'FC_IO_BY_DISK_WRITE.*'
+LIST METRICCURRENT WHERE name = 'CD_IO_UTIL'</code></pre></div></article>
+<article id="s28"><h3>28. Diske yazılmamış veri günden güne artıyor mu?</h3><p class="where">Nerede: On-prem, cell&#x27;in shell&#x27;i</p><p>Her günün saat 03:00 değerini listeler. Değer bir seviyede sabitlendiyse normaldir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>cellcli -e list metrichistory FC_BY_DIRTY | grep T03:00:</code></pre></div></article>
+<article id="s29"><h3>29. Hangi cell modeli, kaç flash kart var?</h3><p class="where">Nerede: On-prem, cell erişimi · DB server</p><p>İki komut da bütün cell'leri tarar; cell_group, cell adlarının yazılı olduğu dosyadır. 3 cell'li eighth rack'te toplam 6, quarter rack'te 12 flash satırı beklenir. Eksik satır, devre dışı kalmış bir kart olabilir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>dcli -g cell_group -l root "cellcli -e list cell attributes name,makeModel"
+dcli -g cell_group -l root "cellcli -e list celldisk attributes name,size where diskType=FlashDisk"</code></pre></div></article>
 </section>
 <section><h2>PMEM / XRMEM</h2>
-<article id="s24"><h3>24. Okumalar hangi katmandan geliyor?</h3><p class="where">Nerede: DB</p><p>XRMEM, RDMA ve flash'ın okumalardaki payını ve ortalama süresini gösterir. PMEM/XRMEM'in etkisini ölçmek için asıl bakılacak sorgu budur. Katman adları 19.15 ve sonrasında görünür.</p>
+<article id="s30"><h3>30. Okumalar hangi katmandan geliyor?</h3><p class="where">Nerede: DB</p><p>XRMEM, RDMA ve flash'ın okumalardaki payını ve ortalama süresini gösterir. PMEM/XRMEM'in etkisini ölçmek için asıl bakılacak sorgu budur. Katman adları 19.15 ve sonrasında görünür.</p>
 <div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id, event, total_waits,
        ROUND(100 * RATIO_TO_REPORT(total_waits) OVER (PARTITION BY inst_id), 2) AS pct_of_reads,
        ROUND(time_waited_micro / NULLIF(total_waits, 0), 1) AS avg_us
@@ -225,7 +265,7 @@ WHERE  event LIKE 'cell single block physical read%'
    OR  event LIKE 'cell multiblock physical read%'
    OR  event LIKE 'cell list of blocks physical read%'
 ORDER  BY inst_id, total_waits DESC;</code></pre></div></article>
-<article id="s25"><h3>25. Aynı dağılımın saatlik geçmişi</h3><p class="where">Nerede: CDB root · Diagnostics Pack</p><p>Tek block okumaların katmanlara dağılımını son 7 gün için snapshot snapshot gösterir. Yavaşlamanın hangi saatte ve hangi katmanda başladığını bulmak için.</p>
+<article id="s31"><h3>31. Aynı dağılımın saatlik geçmişi</h3><p class="where">Nerede: CDB root · Diagnostics Pack</p><p>Tek block okumaların katmanlara dağılımını son 7 gün için snapshot snapshot gösterir. Yavaşlamanın hangi saatte ve hangi katmanda başladığını bulmak için.</p>
 <div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>WITH d AS (
   SELECT sn.instance_number, sn.end_interval_time, e.event_name,
          e.total_waits - LAG(e.total_waits) OVER (PARTITION BY sn.dbid, sn.instance_number, sn.startup_time, e.event_name ORDER BY sn.snap_id) AS waits,
@@ -246,22 +286,56 @@ SELECT instance_number,
 FROM   d
 WHERE  waits &gt; 0
 ORDER  BY end_interval_time, instance_number, waits DESC;</code></pre></div></article>
-<article id="s26"><h3>26. Bu DB&#x27;de sayaçlar PMEM mi, XRMEM mi diyor?</h3><p class="where">Nerede: DB</p><p>Adlar DB sürümüne göre değişir. Sorguları uyarlamadan önce sisteminizdeki gerçek adları gösterir.</p>
+<article id="s32"><h3>32. Bu DB&#x27;de sayaçlar PMEM mi, XRMEM mi diyor?</h3><p class="where">Nerede: DB</p><p>Adlar DB sürümüne göre değişir. Sorguları uyarlamadan önce sisteminizdeki gerçek adları gösterir.</p>
 <div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id, name, value
 FROM   gv$sysstat
 WHERE  LOWER(name) LIKE '%pmem%'
    OR  LOWER(name) LIKE '%xrmem%'
    OR  LOWER(name) LIKE '%rdma%'
 ORDER  BY inst_id, name;</code></pre></div></article>
+<article id="s33"><h3>33. PMEM / XRMEM ne kadar, hangi modda?</h3><p class="where">Nerede: On-prem, cell erişimi · CellCLI</p><p>İlk satır modül başına kapasiteyi, diğerleri cache boyutunu ve modunu verir. Cell yazılımınızın sürümüne uyan bölümü çalıştırın. X11M-Base'de bu katman yoktur.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>LIST CELLDISK ATTRIBUTES name, diskType, size
+-- 23.1 ve sonrası
+LIST XRMEMCACHE ATTRIBUTES name, size, effectiveCacheSize, status
+LIST CELL ATTRIBUTES name, releaseVersion, xrmemCacheMode
+-- 23.1 öncesi
+LIST PMEMCACHE ATTRIBUTES name, size, effectiveCacheSize, status
+LIST CELL ATTRIBUTES name, releaseVersion, pmemCacheMode</code></pre></div></article>
+</section>
+<section><h2>External table</h2>
+<article id="s34"><h3>34. Bu tablo external mı, normal mi?</h3><p class="where">Nerede: DB</p><p>External table'ın verisi database dışındaki dosyadadır; index oluşturulamaz, Smart Scan ve storage index'ten yararlanmaz. Satır gelmezse o ad bir tabloya ait değildir, view ya da synonym olabilir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT t.owner,
+       t.table_name,
+       CASE WHEN e.table_name IS NOT NULL THEN 'EXTERNAL' ELSE 'NORMAL' END AS tur,
+       e.type_name              AS okuma_yontemi,
+       e.default_directory_name AS dizin
+FROM   dba_tables t
+LEFT   JOIN dba_external_tables e
+       ON  e.owner = t.owner
+       AND e.table_name = t.table_name
+WHERE  t.owner = UPPER('&amp;sema')
+AND    t.table_name = UPPER('&amp;tablo');</code></pre></div></article>
+<article id="s35"><h3>35. Tüm external table&#x27;lar hangi dosyaları okuyor?</h3><p class="where">Nerede: DB</p><p>Database'deki external table'ları, sunucudaki dizinleri ve dosya adlarıyla listeler.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT e.owner, e.table_name, e.type_name,
+       NVL(l.directory_name, e.default_directory_name) AS dizin,
+       d.directory_path,
+       l.location AS dosya
+FROM   dba_external_tables e
+LEFT   JOIN dba_external_locations l
+       ON  l.owner = e.owner
+       AND l.table_name = e.table_name
+LEFT   JOIN dba_directories d
+       ON  d.directory_name = NVL(l.directory_name, e.default_directory_name)
+ORDER  BY e.owner, e.table_name, l.location;</code></pre></div></article>
 </section>
 <section><h2>Sistem, ASM ve cell</h2>
-<article id="s27"><h3>27. DB hangi Exadata modelinde çalışıyor?</h3><p class="where">Nerede: DB</p><p>Cell'lere bağlanmadan model ve cell yazılım sürümünü gösterir. Birden fazla Exadata varken çıktının hangisinden geldiğini ayırmaya yarar.</p>
+<article id="s36"><h3>36. DB hangi Exadata modelinde çalışıyor?</h3><p class="where">Nerede: DB</p><p>Cell'lere bağlanmadan model ve cell yazılım sürümünü gösterir. Birden fazla Exadata varken çıktının hangisinden geldiğini ayırmaya yarar.</p>
 <div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT (SELECT name FROM v$database) AS db_name, cellname,
        EXTRACTVALUE(XMLTYPE(confval), '/cli-output/cell/makeModel')      AS make_model,
        EXTRACTVALUE(XMLTYPE(confval), '/cli-output/cell/releaseVersion') AS cell_version
 FROM   v$cell_config
 WHERE  conftype = 'CELL';</code></pre></div></article>
-<article id="s28"><h3>28. Disk group&#x27;larda gerçekten ne kadar yer var?</h3><p class="where">Nerede: ASM ya da DB</p><p>usable_gb, mirror kopyaları düşüldükten sonra yazılabilecek alandır. free_gb ham değerdir ve yanıltıcıdır.</p>
+<article id="s37"><h3>37. Disk group&#x27;larda gerçekten ne kadar yer var?</h3><p class="where">Nerede: ASM ya da DB</p><p>usable_gb, mirror kopyaları düşüldükten sonra yazılabilecek alandır. free_gb ham değerdir ve yanıltıcıdır.</p>
 <div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT name, type,
        ROUND(total_mb/1024)                AS total_gb,
        ROUND(free_mb/1024)                 AS free_gb,
@@ -269,9 +343,9 @@ WHERE  conftype = 'CELL';</code></pre></div></article>
        ROUND(usable_file_mb/1024)          AS usable_gb,
        offline_disks
 FROM   v$asm_diskgroup;</code></pre></div></article>
-<article id="s29"><h3>29. Kaç control file var, nerede?</h3><p class="where">Nerede: DB</p><p>Control file'ın tek kopya mı, çoklu mu olduğunu gösterir.</p>
+<article id="s38"><h3>38. Kaç control file var, nerede?</h3><p class="where">Nerede: DB</p><p>Control file'ın tek kopya mı, çoklu mu olduğunu gösterir.</p>
 <div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id, name FROM gv$controlfile ORDER BY inst_id, name;</code></pre></div></article>
-<article id="s30"><h3>30. AWR sorgusu neden boş geliyor?</h3><p class="where">Nerede: DB</p><p>Hangi container'da olduğunuzu, AWR'da hangi DBID için snapshot bulunduğunu ve pack ayarını tek satırda gösterir.</p>
+<article id="s39"><h3>39. AWR sorgusu neden boş geliyor?</h3><p class="where">Nerede: DB</p><p>Hangi container'da olduğunuzu, AWR'da hangi DBID için snapshot bulunduğunu ve pack ayarını tek satırda gösterir.</p>
 <div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS con_name,
        (SELECT dbid     FROM v$database)  AS cdb_dbid,
        (SELECT con_dbid FROM v$database)  AS con_dbid,
@@ -286,7 +360,7 @@ LEFT JOIN (
   FROM   dba_hist_snapshot
   GROUP  BY dbid
 ) h ON 1 = 1;</code></pre></div></article>
-<article id="s31"><h3>31. ExaCC&#x27;de cell&#x27;e bağlanıp IORM ve flash cache&#x27;e bakmak</h3><p class="where">Nerede: ExaCC · grid kullanıcısı</p><p>Cluster adını kendisi bulur, ExaCLI ile bağlanır; yalnızca okur. CELL_IP yerine cellip.ora'daki adreslerden birini yazın. cloud_user şifresi sorulur.</p>
+<article id="s40"><h3>40. ExaCC&#x27;de cell&#x27;e bağlanıp IORM ve flash cache&#x27;e bakmak</h3><p class="where">Nerede: ExaCC · grid kullanıcısı</p><p>Cluster adını kendisi bulur, ExaCLI ile bağlanır; yalnızca okur. CELL_IP yerine cellip.ora'daki adreslerden birini yazın. cloud_user şifresi sorulur.</p>
 <div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>cat /etc/oracle/cell/network-config/cellip.ora
 CL=$(crsctl get cluster name | awk -F"'" '{print $2}')
 C="exacli -c cloud_user_${CL}@CELL_IP --cookie-jar -e"
