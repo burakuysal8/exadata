@@ -1,0 +1,86 @@
+Toplu veri yükleme: komutlar
+https://burakuysal8.github.io/exadata/bulk-data-loading.html
+
+
+-- 1. Dosyayı external table olarak tanımlamak
+-- Nerede: Hedef DB · değişiklik yapar
+-- Amaç  : Dosyayı yüklemeden SQL ile okunur hale getirir. Hatalı satırlar log dizinindeki bad dosyasına yazılır.
+CREATE DIRECTORY stage_dir AS '/data/mydbfs/stage';
+CREATE DIRECTORY log_dir   AS '/data/mydbfs/log';
+GRANT READ        ON DIRECTORY stage_dir TO dwh;
+GRANT READ, WRITE ON DIRECTORY log_dir   TO dwh;
+
+CREATE TABLE dwh.satis_ext (
+  satis_id  NUMBER,
+  tarih     DATE,
+  tutar     NUMBER
+)
+ORGANIZATION EXTERNAL (
+  TYPE ORACLE_LOADER
+  DEFAULT DIRECTORY stage_dir
+  ACCESS PARAMETERS (
+    RECORDS DELIMITED BY NEWLINE
+    BADFILE log_dir:'satis_%p.bad'
+    LOGFILE log_dir:'satis_%p.log'
+    FIELDS TERMINATED BY ';' MISSING FIELD VALUES ARE NULL
+    (satis_id, tarih CHAR(10) DATE_FORMAT DATE MASK "YYYY-MM-DD", tutar)
+  )
+  LOCATION ('satis_1.csv', 'satis_2.csv')
+)
+PARALLEL 8 REJECT LIMIT 100;
+
+-- 2. Yeni tabloya yüklemek (CTAS)
+-- Nerede: Hedef DB · değişiklik yapar
+-- Amaç  : Kendiliğinden direct path çalışır. ORDER BY, storage index'in sonraki sorgularda işe yaraması içindir: en çok filtrelenen kolona göre sıralayın.
+CREATE TABLE dwh.satis
+  STORAGE (INITIAL 8M) PARALLEL 8
+AS
+SELECT satis_id, tarih, tutar
+FROM   dwh.satis_ext
+ORDER  BY tarih;
+
+-- 3. Var olan tabloya yüklemek
+-- Nerede: Hedef DB · değişiklik yapar
+-- Amaç  : INSERT'te iki şeyi ayrıca istemek gerekir: parallel DML ve APPEND. COMMIT'ten önce aynı session tabloyu okuyamaz (ORA-12838).
+ALTER SESSION ENABLE PARALLEL DML;
+
+INSERT /*+ APPEND PARALLEL(s, 8) */ INTO dwh.satis s
+SELECT satis_id, tarih, tutar
+FROM   dwh.satis_ext;
+
+COMMIT;
+
+-- 4. Gerçekten direct path mi çalıştı?
+-- Nerede: Hedef DB · yalnızca okur
+-- Amaç  : INSERT'ten hemen sonra, COMMIT'ten önce aynı session'da çalıştırın. Planda LOAD AS SELECT görünmeli; LOAD TABLE CONVENTIONAL yazıyorsa APPEND dikkate alınmamıştır.
+SELECT * FROM TABLE(dbms_xplan.display_cursor(NULL, NULL, 'BASIC +PARALLEL +NOTE'));
+
+-- 5. Canlı tabloya partition ile eklemek
+-- Nerede: Hedef DB · değişiklik yapar
+-- Amaç  : Veri önce aynı yapıda ayrı bir tabloya yüklenir, sonra partition ile yer değiştirir. Kullanıcılar yükleme boyunca eski veriyi görür.
+ALTER TABLE dwh.satis_part
+  EXCHANGE PARTITION p_2026_12 WITH TABLE dwh.satis_yeni
+  INCLUDING INDEXES WITHOUT VALIDATION;
+
+-- 6. DBFS alanını oluşturmak
+-- Nerede: Staging DB · değişiklik yapar
+-- Amaç  : DBFS seçtiyseniz: dosyaların duracağı tablespace, kullanıcı ve dosya sistemi. Script'i dbfs kullanıcısıyla çalıştırın.
+CREATE BIGFILE TABLESPACE dbfs_ts DATAFILE '+DATA'
+  SIZE 32G AUTOEXTEND ON NEXT 8G MAXSIZE 300G
+  EXTENT MANAGEMENT LOCAL AUTOALLOCATE SEGMENT SPACE MANAGEMENT AUTO;
+
+CREATE USER dbfs IDENTIFIED BY "GUCLU_SIFRE" QUOTA UNLIMITED ON dbfs_ts;
+GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW, CREATE PROCEDURE, dbfs_role TO dbfs;
+
+-- dbfs kullanıcısıyla bağlanıp:
+@?/rdbms/admin/dbfs_create_filesystem.sql dbfs_ts mydbfs
+
+-- 7. DBFS'i sunuculara bağlamak
+-- Nerede: DB server · değişiklik yapar
+-- Amaç  : İlk dört satır root ile her sunucuyu hazırlar, sonuncusu oracle ile dosya sistemini /data altına bağlar. Kalıcı kullanımda şifre dosyası yerine Oracle Wallet ve Clusterware kullanın (MOS 1054431.1).
+dcli -g ~/dbs_group -l root usermod -a -G fuse oracle
+dcli -g ~/dbs_group -l root "echo user_allow_other > /etc/fuse.conf"
+dcli -g ~/dbs_group -l root chmod 644 /etc/fuse.conf
+dcli -g ~/dbs_group -l root "mkdir -p /data; chown oracle:dba /data"
+
+nohup $ORACLE_HOME/bin/dbfs_client dbfs@STAGING_DB -o allow_other,direct_io /data < passwd.txt &

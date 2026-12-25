@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backup ve recovery: kısa notlar</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500..700&family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ECEAE3;color:#14213D;font:17px/1.6 Inter,Arial,sans-serif}
+header.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:12px;padding:0 max(2vw,10px);background:#14213D;color:#F7F6F2}
+header.top b{font:700 17px Space Grotesk,Arial,sans-serif;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{max-width:860px;margin:0 auto;padding:40px 20px 64px}
+h1,main h2,main h3{font-family:Space Grotesk,Arial,sans-serif;line-height:1.2}
+h1{margin:0 0 10px;font-size:clamp(28px,5vw,40px)}
+main h2{margin:48px 0 12px;font-size:25px}
+main h3{margin:0 0 4px;font-size:20px}
+p{margin:0 0 12px}
+main a{color:#8A5600;font-weight:600}
+main a:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:#FFFEFB}
+th,td{padding:10px 14px;border:1px solid #DDD9CE;text-align:left;vertical-align:top;font-size:16px}
+th{background:#14213D;color:#F7F6F2}
+kbd,code{font:14px JetBrains Mono,Consolas,monospace}
+kbd{padding:2px 7px;border:1px solid #BDB8AA;border-radius:5px;background:#FFFEFB;white-space:nowrap}
+pre{margin:0 0 14px;padding:14px 16px;border-radius:8px;background:#0B1426;color:#E8EDF6;overflow-x:auto}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:15px;color:#4A5568}
+.toc{columns:2;column-gap:36px;margin:0;padding:0;list-style:none}
+.toc li{break-inside:avoid;padding:3px 0}
+.toc a{font-weight:400}
+main>h3{margin-top:24px}
+pre code{font-variant-ligatures:none}
+main section{margin-top:52px}
+main section>h2{margin:0;padding-top:22px;border-top:3px solid #14213D}
+article{margin-top:32px;scroll-margin-top:76px}
+.where{margin:0 0 6px;font-size:14px;color:#4A5568}
+.where .w{color:#A3260F;font-weight:700}
+.code{position:relative}
+.code pre{padding:48px 16px 14px;font-size:14px;line-height:1.5}
+.code button{position:absolute;right:8px;top:8px;height:32px;padding:0 12px;border-radius:6px;border:1px solid #51607A;background:#1C2A45;color:#F7F6F2;font:600 13px Inter,Arial,sans-serif;cursor:pointer}
+.code button:hover{background:#2B3C5E}
+.code button:focus-visible{outline:3px solid #E09A00}
+@media(max-width:640px){.toc{columns:1}}
+.steps{margin:18px 0 0;padding:0 0 0 24px}
+.steps li{padding:4px 0 4px 6px}
+.steps li::marker{font-weight:700;color:#8A5600}
+figure{margin:26px 0 0;padding:20px;background:#FFFEFB;border:1px solid #DDD9CE;border-radius:10px}
+figcaption{margin-top:14px;font-size:15px;color:#4A5568}
+.bar{display:flex;height:44px;margin:4px 0 16px;border-radius:6px;overflow:hidden;font:700 15px Space Grotesk,Arial,sans-serif}
+.bar span{display:grid;place-items:center;min-width:0;white-space:nowrap}
+.p{background:#14213D;color:#FFF}.t{background:#E09A00;color:#14213D}.d{background:#1E7461;color:#FFF}
+.lbl{margin:0;font-size:15px;font-weight:600}
+td code{white-space:nowrap}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;font:700 15px Space Grotesk,Arial,sans-serif;text-align:center}
+.week div{padding:10px 2px;border-radius:6px}
+.week small{display:block;font:400 13px Inter,Arial,sans-serif}
+</style></head><body>
+<header class="top"><b>Backup</b></header>
+<script src="menu.js"></script>
+<main>
+<h1>Exadata'da yedek: nereye, nasıl, ne sıklıkta?</h1>
+<p>Beş yedek hedefi, hangisinin ne zaman seçileceği ve günlük işte gereken RMAN komutları.</p>
+<section><h2>Yedek nereye alınır?</h2>
+<div class="wrap" style="margin-top:16px"><table>
+<tr><th>Hedef</th><th>Artısı</th><th>Eksisi</th><th>Ne zaman?</th></tr>
+<tr><td><b>Exadata'nın kendi diski</b> (FRA)</td><td>En hızlı yedek ve geri dönüş, ek donanım yok</td><td>Makine kaybedilirse yedek de gider</td><td>Hızlı geri dönüş için, tek başına yeterli değil</td></tr>
+<tr><td><b>ZFS Storage Appliance</b></td><td>TB başına ucuz, hızlı; snapshot ile test kopyası</td><td>Ayrı sistem ve network ayarı ister</td><td>Uygun maliyetli ikinci kopya</td></tr>
+<tr><td><b>Recovery Appliance</b> (ZDLRA)</td><td>Redo'yu anlık alır, bir kez tam yedek yeter, yedeği kendisi doğrular</td><td>Yatırım maliyeti</td><td>Çok sayıda kritik database; Oracle'ın önerisi</td></tr>
+<tr><td><b>Tape</b></td><td>Uzun süreli saklama</td><td>Geri dönüş yavaş, ek yazılım ister</td><td>Yıllarca saklama zorunluluğu</td></tr>
+<tr><td><b>Cloud</b> (Object Storage)</td><td>Başka lokasyonda, yatırımsız, şifreli</td><td>Hız internet bağlantısına bağlı</td><td>Lokasyon dışı kopya</td></tr>
+</table></div>
+<p style="margin-top:14px">En düşük kesinti ve veri kaybı hedefi yedekle değil, <b>Active Data Guard</b> ya da <b>GoldenGate</b> ile sağlanır. Yedek onların yerine geçmez, onlar da yedeğin.</p>
+</section>
+<section><h2>Yedek düzeni</h2>
+<figure>
+<p class="lbl" style="margin-bottom:10px">Örnek hafta: tape ya da cloud</p>
+<div class="week"><div class="p">L0<small>Paz</small></div><div class="t">L1<small>Pzt</small></div><div class="t">L1<small>Sal</small></div><div class="t">L1<small>Çar</small></div><div class="t">L1<small>Per</small></div><div class="t">L1<small>Cum</small></div><div class="t">L1<small>Cmt</small></div></div>
+<figcaption><b>L0</b> tüm veriyi alır. <b>L1</b> (cumulative) son L0'dan beri değişen block'ları alır; dönüşte L0 ve tek bir L1 yeter. Archived log'lar gün içinde birkaç kez ayrıca yedeklenir.</figcaption>
+</figure>
+<ul style="margin-top:18px">
+<li><b>FRA'ya yedekte</b> her gün L1 alınır ve bir önceki L1 mevcut kopyaya işlenir. Tam kopya hep hazır kalır, yeniden L0 almak gerekmez.</li>
+<li><b>ZDLRA'da</b> L0 yalnızca bir kez alınır; sonrası hep L1'dir, tam yedeği cihaz kendisi oluşturur.</li>
+</ul>
+</section>
+<section><h2>Kaç RMAN channel?</h2>
+<div class="wrap" style="margin-top:16px"><table>
+<tr><th>Sistem</th><th>FRA (disk)</th><th>ZDLRA</th></tr>
+<tr><td>Quarter rack ve altı (2 DB server)</td><td>8 (sunucu başına 4)</td><td>16 (sunucu başına 8)</td></tr>
+<tr><td>Daha büyük</td><td>Sunucu başına 2</td><td>Sunucu başına 2</td></tr>
+<tr><td>8 socket modeller</td><td>Sunucu başına 8</td><td>Sunucu başına 8</td></tr>
+</table></div>
+<p style="margin-top:14px">Başlangıç değerleridir ve X8M dönemine kadarki sistemler için verilmiştir. Yedek sırasında database yavaşlıyorsa düşürün. Tape'te channel sayısını, geri dönüşte aynı anda kullanabileceğiniz sürücü sayısına eşitleyin.</p>
+</section>
+<section><h2>Komutlar</h2>
+<p style="margin-top:12px">Düz metin hali: <a href="backup-recovery-commands.txt">backup-recovery-commands.txt</a>. Büyük harfli yer tutucuları ve disk group adlarını kendi sisteminize göre değiştirin.</p>
+<article id="k1"><h3>1. Temel RMAN ayarları</h3><p class="where">Nerede: RMAN · <span class="w">değişiklik yapar</span></p><p>Control file her yedekte kendiliğinden yedeklenir ve channel sayısı sabitlenir. Database başına bir kez yapılır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CONFIGURE CONTROLFILE AUTOBACKUP ON;
+CONFIGURE DEVICE TYPE DISK PARALLELISM 8;</code></pre></div></article>
+<article id="k2"><h3>2. Block change tracking'i açmak</h3><p class="where">Nerede: DB · <span class="w">değişiklik yapar</span></p><p>Değişen block'ları bir dosyada tutar; L1 yedek tüm database'i taramaz. Günlük değişim %20'nin altındaysa kazancı büyüktür, üstündeyse önce ölçün.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>ALTER DATABASE ENABLE BLOCK CHANGE TRACKING USING FILE '+DATA';
+
+SELECT status, filename FROM v$block_change_tracking;</code></pre></div></article>
+<article id="k3"><h3>3. FRA'ya tam yedek</h3><p class="where">Nerede: RMAN</p><p>SECTION SIZE, büyük bir dosyayı channel'lar arasında böler. Hesabı: dosya boyutu / (channel x 2). Örnek: 2 TB dosya ve 16 channel için 64G.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>BACKUP DEVICE TYPE DISK SECTION SIZE 64G DATABASE PLUS ARCHIVELOG NOT BACKED UP;</code></pre></div></article>
+<article id="k4"><h3>4. FRA'da hep güncel kopya tutmak</h3><p class="where">Nerede: RMAN</p><p>Her gün aynı blok çalışır: önce dünkü L1 kopyaya işlenir, sonra yeni L1 alınır. İlk çalıştırmada kopya olmadığı için L0 oluşturur.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>RUN {
+  RECOVER COPY OF DATABASE WITH TAG 'GUNLUK' UNTIL TIME 'SYSDATE-1';
+  BACKUP INCREMENTAL LEVEL 1 FOR RECOVER OF COPY WITH TAG 'GUNLUK'
+    DATABASE PLUS ARCHIVELOG NOT BACKED UP;
+}</code></pre></div></article>
+<article id="k5"><h3>5. ZDLRA'ya günlük yedek</h3><p class="where">Nerede: RMAN · ZDLRA</p><p>Her gün yalnızca değişen block'lar gider. FILESPERSET 1, cihazın tam yedeği kendisinin oluşturması için önerilir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>BACKUP DEVICE TYPE SBT CUMULATIVE INCREMENTAL LEVEL 1 FILESPERSET 1
+  SECTION SIZE 32G DATABASE PLUS ARCHIVELOG NOT BACKED UP FILESPERSET 32;</code></pre></div></article>
+<article id="k6"><h3>6. Tape ya da cloud'a yedek</h3><p class="where">Nerede: RMAN</p><p>Pazar L0, diğer günler L1. SBT channel'ı tape yazılımının ya da Oracle cloud modülünün kurulu olmasını ister.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>-- haftada bir
+BACKUP DEVICE TYPE SBT INCREMENTAL LEVEL 0 DATABASE PLUS ARCHIVELOG NOT BACKED UP;
+-- diğer günler
+BACKUP DEVICE TYPE SBT INCREMENTAL LEVEL 1 CUMULATIVE DATABASE PLUS ARCHIVELOG NOT BACKED UP;</code></pre></div></article>
+<article id="k7"><h3>7. Archived log'lar ne zaman silinebilir?</h3><p class="where">Nerede: RMAN · <span class="w">değişiklik yapar</span></p><p>FRA dolduğunda database'in hangi log'ları silebileceğini belirler. Yalnızca hedefinize uyan satırı çalıştırın.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>-- yedek FRA'da
+CONFIGURE ARCHIVELOG DELETION POLICY TO BACKED UP 1 TIMES TO DISK;
+-- yedek tape ya da cloud'da
+CONFIGURE ARCHIVELOG DELETION POLICY TO BACKED UP 1 TIMES TO SBT;
+-- ZDLRA ve standby birlikte
+CONFIGURE ARCHIVELOG DELETION POLICY TO SHIPPED TO ALL STANDBY BACKED UP 1 TIMES TO SBT;</code></pre></div></article>
+<article id="k8"><h3>8. Yedek gerçekten geri dönebilir mi?</h3><p class="where">Nerede: RMAN</p><p>VALIDATE yedeği baştan sona okur ve block'ları kontrol eder, database'e bir şey yazmaz. Ayda bir, en geç üç ayda bir çalıştırın. Cloud'daki yedekte indirme ücreti doğabilir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CROSSCHECK BACKUP;
+CROSSCHECK ARCHIVELOG ALL;
+RESTORE DATABASE VALIDATE;</code></pre></div></article>
+<article id="k9"><h3>9. RMAN çıktısını saklamak</h3><p class="where">Nerede: DB server</p><p>Sorun olduğunda ne çalıştığını saniyesiyle görmek için.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>export NLS_DATE_FORMAT='YYYY-MM-DD HH24:MI:SS'
+rman target / log=/home/oracle/rman_$(date +%Y%m%d).log append</code></pre></div></article>
+<article id="k10"><h3>10. Son yedekler başarılı mı?</h3><p class="where">Nerede: DB · yalnızca okur</p><p>Son 14 günün yedeklerini durum, süre ve boyutla listeler.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT input_type, status,
+       TO_CHAR(start_time, 'YYYY-MM-DD HH24:MI') AS basladi,
+       ROUND(elapsed_seconds/60)                 AS dakika,
+       input_bytes_display                       AS okunan,
+       output_bytes_display                      AS yazilan
+FROM   v$rman_backup_job_details
+WHERE  start_time &gt; SYSDATE - 14
+ORDER  BY start_time DESC;</code></pre></div></article>
+<article id="k11"><h3>11. Block change tracking işe yarıyor mu?</h3><p class="where">Nerede: DB · yalnızca okur</p><p>L1 yedekte database'in yüzde kaçının okunduğunu gösterir. bct NO ise ya da okunan_pct 100'e yakınsa tüm dosyalar taranıyordur.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT TRUNC(completion_time) AS gun, used_change_tracking AS bct,
+       ROUND(100 * SUM(blocks_read) / NULLIF(SUM(datafile_blocks), 0), 1) AS okunan_pct
+FROM   v$backup_datafile
+WHERE  incremental_level = 1
+AND    file# &gt; 0
+AND    completion_time &gt; SYSDATE - 14
+GROUP  BY TRUNC(completion_time), used_change_tracking
+ORDER  BY gun DESC;</code></pre></div></article>
+</section>
+<section><h2>Database dışında ne yedeklenir?</h2>
+<ul>
+<li><b>DB server:</b> işletim sistemi ve yazılım snapshot ile yedeklenir. Cluster kaydının (OCR) yedeği de bu dosya sisteminde durur, dışarıda bırakmayın.</li>
+<li><b>Storage server:</b> yedek gerekmez. X7 ve sonrasında yazılım iki M.2 diskte yedekli durur; biri bozulursa cell diğerine kendiliğinden geçer.</li>
+</ul>
+</section>
+<section><h2>Dikkat</h2>
+<ul>
+<li>FRA'daki yedek aynı makinededir. <b>En az bir kopyayı Exadata dışında</b> tutun.</li>
+<li>Yedeğin alınması yetmez. <b>Tam geri dönüşü</b> belirli aralıklarla başka bir ortamda deneyin.</li>
+<li>RMAN recovery catalog'u ayrı bir database'de tutun. ZDLRA'da catalog cihazın içinde gelir.</li>
+<li><b>ExaCC ve ExaCS'te</b> otomatik yedek açıksa bu komutları elle çalıştırmayın; iki yöntem birbirinin yedeklerini ve log silme kurallarını bozabilir.</li>
+</ul>
+</section>
+<footer>Kaynak: eğitimin "Backup and Recovery" sunumu ve <a href="https://www.oracle.com/technetwork/database/availability/exadata-backup-recovery-bp-3633870.pdf">Oracle MAA: Exadata backup ve restore</a>.</footer>
+</main>
+<script>
+document.querySelectorAll('.code button').forEach(b=>b.onclick=async()=>{const c=b.nextElementSibling.textContent;let ok=true;
+  try{await navigator.clipboard.writeText(c)}catch(e){ok=false;const r=document.createRange();r.selectNodeContents(b.nextElementSibling);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+  b.textContent=ok?'Kopyalandı':'Seçildi, Ctrl+C';setTimeout(()=>b.textContent='Kopyala',1800)});
+</script>
+</body></html>
