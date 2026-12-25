@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exadata eğitimi: rehber</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500..700&family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ECEAE3;color:#14213D;font:17px/1.6 Inter,Arial,sans-serif}
+header.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:12px;padding:0 max(2vw,10px);background:#14213D;color:#F7F6F2}
+header.top b{font:700 17px Space Grotesk,Arial,sans-serif;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{max-width:860px;margin:0 auto;padding:40px 20px 64px}
+h1,main h2,main h3{font-family:Space Grotesk,Arial,sans-serif;line-height:1.2}
+h1{margin:0 0 10px;font-size:clamp(28px,5vw,40px)}
+main h2{margin:48px 0 12px;font-size:25px}
+main h3{margin:0 0 4px;font-size:20px}
+p{margin:0 0 12px}
+main a{color:#8A5600;font-weight:600}
+main a:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
+ol.flows{list-style:none;margin:20px 0 0;padding:0;counter-reset:n}
+ol.flows li{counter-increment:n;display:grid;grid-template-columns:44px 1fr;gap:16px;padding:20px 0;border-top:1px solid #D2CEC2}
+ol.flows li::before{content:counter(n);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#E09A00;color:#14213D;font:700 19px Space Grotesk,Arial,sans-serif}
+ol.flows p{margin:0;color:#4A5568}
+ol.flows .n{font:400 14px Inter,Arial,sans-serif;color:#4A5568;white-space:nowrap}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:#FFFEFB}
+th,td{padding:10px 14px;border:1px solid #DDD9CE;text-align:left;vertical-align:top;font-size:16px}
+th{background:#14213D;color:#F7F6F2}
+kbd,code{font:14px JetBrains Mono,Consolas,monospace}
+kbd{padding:2px 7px;border:1px solid #BDB8AA;border-radius:5px;background:#FFFEFB;white-space:nowrap}
+pre{margin:0 0 14px;padding:14px 16px;border-radius:8px;background:#0B1426;color:#E8EDF6;overflow-x:auto}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:15px;color:#4A5568}
+</style></head><body>
+<header class="top"><b>Rehber</b></header>
+<script src="menu.js"></script>
+<main>
+<h1>Exadata eğitimi: nereden başlamalı?</h1>
+<p>Beş akış, Exadata'nın nasıl çalıştığını adım adım çizerek anlatır. Aşağıdaki sıra önerilen izleme sırasıdır; her akış tek başına da izlenebilir.</p>
+<ol class="flows">
+<li><div><h3><a href="index.html">Software Architecture</a> <span class="n">10 adım</span></h3><p>Bir SQL sorgusunun DB server'dan cell'e gidip dönüşü: LIBCELL, iDB, RoCE, CELLSRV, IORM ve Smart Scan. Ardından RAC, diskmon/DSKM ve MS/RS ile yönetim.</p></div></li>
+<li><div><h3><a href="network-architecture-flow.html">Network Architecture</a> <span class="n">9 adım</span></h3><p>Client network, management network ve RDMA Network Fabric. Hangi port hangi trafiği taşır.</p></div></li>
+<li><div><h3><a href="storage-entities-flow.html">Physical disk → ASM disk</a> <span class="n">10 adım · komutlarla</span></h3><p>PHYSICALDISK, LUN, CELLDISK ve GRIDDISK katmanları: her biri neden var, nasıl yaratılır ve disk group'lara nasıl atanır.</p></div></li>
+<li><div><h3><a href="storage-tiers-flow.html">PMEM, Flash, Disk ve RDMA</a> <span class="n">17 adım · komutlarla</span></h3><p>Bir block'un hangi katmandan, hangi yolla okunduğu. Hot, warm ve cold veri, PMEM log, flash cache modları (write-through, write-back).</p></div></li>
+<li><div><h3><a href="smart-scan-flow.html">Smart Scan ve Storage Index</a> <span class="n">12 adım · komutlarla</span></h3><p>Bir SQL'in client'tan cell'lere gidip dönüşü: direct path read kararı, storage index ile elenen region'lar, cell'de filtreleme ve kazancın ölçülmesi.</p></div></li>
+</ol>
+
+<h2>Akışlarda gezinme</h2>
+<div class="wrap"><table>
+<tr><th>Ne yapmak istiyorsunuz?</th><th>Nasıl?</th></tr>
+<tr><td>Sonraki adım</td><td>Çizime tıklayın ya da <kbd>→</kbd> <kbd>Space</kbd> <kbd>PageDown</kbd></td></tr>
+<tr><td>Önceki adım</td><td><kbd>Shift</kbd> + tık ya da <kbd>←</kbd> <kbd>PageUp</kbd></td></tr>
+<tr><td>İlk / son adım</td><td><kbd>Home</kbd> / <kbd>End</kbd></td></tr>
+<tr><td>Bir adımı paylaşmak</td><td>O adımdayken adres çubuğundaki linki kopyalayın; link doğrudan o adımı açar. Örnek: <a href="storage-tiers-flow.html#tier-9">write-through adımı</a></td></tr>
+</table></div>
+
+<h2>Komut dosyaları</h2>
+<p>Akışlardaki CellCLI ve SQL komutlarının düz metin hali, kopyalayıp kullanmak için: <a href="storage-entities-commands.txt">Disk katmanları</a>, <a href="storage-tiers-commands.txt">PMEM, Flash, Disk</a>, <a href="smart-scan-commands.txt">Smart Scan</a>.</p>
+<p>Disk ve cell ayarını değiştiren komutları production'da denemeden önce ne yaptıklarını kontrol edin.</p>
+
+<h2>Smart Scan raporları</h2>
+<p>Hangi SQL'ler Smart Scan'den faydalandı, hangileri index kullandı, hangileri Smart Scan ile hızlanabilir? İki script de aynı 10 bölümü üretir, yalnızca SELECT çalıştırır.</p>
+<div class="wrap"><table>
+<tr><th>Script</th><th>Veri kaynağı</th><th>Lisans</th></tr>
+<tr><td><a href="smart-scan-report.sql" download>smart-scan-report.sql</a></td><td>Shared pool'da duran SQL'ler</td><td>Ek lisans gerekmez</td></tr>
+<tr><td><a href="smart-scan-report-awr.sql" download>smart-scan-report-awr.sql</a></td><td>AWR geçmişi; shared pool'dan çıkmış SQL'leri de görebilir</td><td>Diagnostics Pack, 7. bölüm için ayrıca Tuning Pack</td></tr>
+</table></div>
+<p style="margin-top:16px">Script'i DB server'a kopyalayıp SQL*Plus ile çalıştırın. İlk satır Türkçe karakterler içindir:</p>
+<pre><code>export NLS_LANG=AMERICAN_AMERICA.AL32UTF8
+sqlplus / as sysdba @smart-scan-report.sql</code></pre>
+<p>Sonuç, bulunduğunuz klasöre <code>smart_scan_report.html</code> (AWR'lı olanda <code>smart_scan_report_awr.html</code>) adıyla yazılır; tarayıcıda açın. Büyük sistemlerde yoğun saat dışında çalıştırın.</p>
+
+<h2>Donanım ve yazılım sürümleri</h2>
+<p>V1'den X11M'e donanım nesilleri ve 11.2'den 26.2'ye Exadata System Software sürümleri, her sürümde gelen özelliklerle: <a href="Oracle%20Exadata%20donan%C4%B1m%20ve%20yaz%C4%B1l%C4%B1m%20s%C3%BCr%C3%BCmleri.pdf">sunumu aç (PDF, 24 slayt)</a>.</p>
+<footer>Tüm dosyalar: <a href="https://github.com/burakuysal8/exadata">github.com/burakuysal8/exadata</a></footer>
+</main></body></html>
