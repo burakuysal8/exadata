@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eğitimde çalıştırılan scriptler</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500..700&family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ECEAE3;color:#14213D;font:17px/1.6 Inter,Arial,sans-serif}
+header.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:12px;padding:0 max(2vw,10px);background:#14213D;color:#F7F6F2}
+header.top b{font:700 17px Space Grotesk,Arial,sans-serif;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{max-width:860px;margin:0 auto;padding:40px 20px 64px}
+h1,main h2,main h3{font-family:Space Grotesk,Arial,sans-serif;line-height:1.2}
+h1{margin:0 0 10px;font-size:clamp(28px,5vw,40px)}
+main h2{margin:48px 0 12px;font-size:25px}
+main h3{margin:0 0 4px;font-size:20px}
+p{margin:0 0 12px}
+main a{color:#8A5600;font-weight:600}
+main a:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:#FFFEFB}
+th,td{padding:10px 14px;border:1px solid #DDD9CE;text-align:left;vertical-align:top;font-size:16px}
+th{background:#14213D;color:#F7F6F2}
+kbd,code{font:14px JetBrains Mono,Consolas,monospace}
+kbd{padding:2px 7px;border:1px solid #BDB8AA;border-radius:5px;background:#FFFEFB;white-space:nowrap}
+pre{margin:0 0 14px;padding:14px 16px;border-radius:8px;background:#0B1426;color:#E8EDF6;overflow-x:auto}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:15px;color:#4A5568}
+.toc{columns:2;column-gap:36px;margin:0;padding:0;list-style:none}
+.toc li{break-inside:avoid;padding:3px 0}
+.toc a{font-weight:400}
+main>h3{margin-top:24px}
+pre code{font-variant-ligatures:none}
+main section{margin-top:52px}
+main section>h2{margin:0;padding-top:22px;border-top:3px solid #14213D}
+article{margin-top:32px;scroll-margin-top:76px}
+.where{margin:0 0 6px;font-size:14px;color:#4A5568}
+.where .w{color:#A3260F;font-weight:700}
+.code{position:relative}
+.code pre{padding:48px 16px 14px;font-size:14px;line-height:1.5}
+.code button{position:absolute;right:8px;top:8px;height:32px;padding:0 12px;border-radius:6px;border:1px solid #51607A;background:#1C2A45;color:#F7F6F2;font:600 13px Inter,Arial,sans-serif;cursor:pointer}
+.code button:hover{background:#2B3C5E}
+.code button:focus-visible{outline:3px solid #E09A00}
+@media(max-width:640px){.toc{columns:1}}
+</style></head><body>
+<header class="top"><b>Eğitimde çalıştırılan scriptler</b></header>
+<script src="menu.js"></script>
+<main>
+<h1>Eğitimde çalıştırılan scriptler</h1>
+<p>31 script, her birinin üstünde ne amaçla yazıldığı ve nerede çalıştırılacağı ile. Hepsi düz metin olarak: <a href="egitim-scriptleri.txt">egitim-scriptleri.txt</a>.</p>
+<p><code>&amp;</code> ile başlayan alanları Toad, SQL Developer ve SQL*Plus çalıştırırken sorar. Kırmızıyla <span style="color:#A3260F;font-weight:700">değişiklik yapar</span> yazanlar dışındakiler yalnızca okur. <b>Diagnostics Pack</b> ya da <b>Tuning Pack</b> yazanlar için o lisans gerekir.</p>
+<h3>Smart Scan ve Storage Index</h3><ul class="toc"><li><a href="#s1">1. Bir SQL Smart Scan yapmış mı?</a></li><li><a href="#s2">2. Storage index bu sorguda işe yaradı mı?</a></li><li><a href="#s3">3. Şu anda cell&#x27;den kim okuyor?</a></li><li><a href="#s4">4. Smart Scan neden kazanç sağlamıyor?</a></li><li><a href="#s5">5. Cell&#x27;lerde quarantine var mı?</a></li><li><a href="#s6">6. Index mi hızlı, Smart Scan mi?</a></li></ul><h3>SQL inceleme</h3><ul class="toc"><li><a href="#s7">7. SQL&#x27;in sql_id&#x27;sini ve maliyetini bulmak</a></li><li><a href="#s8">8. Gerçekten kullanılan plan</a></li><li><a href="#s9">9. Shared pool&#x27;dan çıkmış SQL&#x27;in planı</a></li><li><a href="#s10">10. Tahmini ve gerçek satır sayıları</a></li><li><a href="#s11">11. Uygulama hangi bind değerlerini gönderiyor?</a></li><li><a href="#s12">12. SQL Monitor raporu</a></li><li><a href="#s13">13. SQL&#x27;in kesilmemiş tam metni</a></li><li><a href="#s14">14. Şu anda ne çalışıyor, neyi bekliyor?</a></li><li><a href="#s15">15. Bir wait event&#x27;i kim üretiyor?</a></li><li><a href="#s16">16. Uygulamayı değiştirmeden SQL&#x27;e hint eklemek</a></li></ul><h3>Index</h3><ul class="toc"><li><a href="#s17">17. Bu index&#x27;i hangi SQL&#x27;ler kullanıyor?</a></li><li><a href="#s18">18. Tabloda hangi index&#x27;ler var, hangi kolonlarda?</a></li><li><a href="#s19">19. Index&#x27;i silmeden devre dışı bırakmak</a></li></ul><h3>Flash Cache</h3><ul class="toc"><li><a href="#s20">20. Okumaların yüzde kaçı flash&#x27;tan geliyor?</a></li><li><a href="#s21">21. Cache&#x27;ten en çok yararlanan 20 tablo ve index</a></li><li><a href="#s22">22. Bir tablonun okumaları cache&#x27;ten mi geliyor?</a></li><li><a href="#s23">23. Tabloya flash cache önceliği vermek (KEEP)</a></li></ul><h3>PMEM / XRMEM</h3><ul class="toc"><li><a href="#s24">24. Okumalar hangi katmandan geliyor?</a></li><li><a href="#s25">25. Aynı dağılımın saatlik geçmişi</a></li><li><a href="#s26">26. Bu DB&#x27;de sayaçlar PMEM mi, XRMEM mi diyor?</a></li></ul><h3>Sistem, ASM ve cell</h3><ul class="toc"><li><a href="#s27">27. DB hangi Exadata modelinde çalışıyor?</a></li><li><a href="#s28">28. Disk group&#x27;larda gerçekten ne kadar yer var?</a></li><li><a href="#s29">29. Kaç control file var, nerede?</a></li><li><a href="#s30">30. AWR sorgusu neden boş geliyor?</a></li><li><a href="#s31">31. ExaCC&#x27;de cell&#x27;e bağlanıp IORM ve flash cache&#x27;e bakmak</a></li></ul>
+<section><h2>Smart Scan ve Storage Index</h2>
+<article id="s1"><h3>1. Bir SQL Smart Scan yapmış mı?</h3><p class="where">Nerede: DB</p><p>Tek bir SQL'in okuduğu veriyi, bunun ne kadarının Smart Scan'e uygun olduğunu ve cell'lerden ne kadarının döndüğünü gösterir. eligible_mb 0 ise SQL Smart Scan yapmamıştır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id, sql_id, child_number, executions,
+       ROUND(physical_read_bytes/1048576)            AS read_mb,
+       ROUND(io_cell_offload_eligible_bytes/1048576) AS eligible_mb,
+       ROUND(io_cell_offload_returned_bytes/1048576) AS returned_mb
+FROM   gv$sql
+WHERE  sql_id = '&amp;sql_id'
+ORDER  BY inst_id, child_number;</code></pre></div></article>
+<article id="s2"><h3>2. Storage index bu sorguda işe yaradı mı?</h3><p class="where">Nerede: DB</p><p>Test ettiğiniz SQL'den önce ve sonra, aynı session'da çalıştırın. "saved by storage index" satırındaki artış, diskten hiç okunmayan veridir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT n.name, ROUND(s.value/1048576) AS mb
+FROM   v$mystat s
+JOIN   v$statname n ON n.statistic# = s.statistic#
+WHERE  n.name IN (
+  'cell physical IO bytes eligible for predicate offload',
+  'cell physical IO bytes saved by storage index',
+  'cell physical IO interconnect bytes returned by smart scan');</code></pre></div></article>
+<article id="s3"><h3>3. Şu anda cell&#x27;den kim okuyor?</h3><p class="where">Nerede: DB</p><p>Çalışan session'ların cell wait event'lerini gösterir. "cell smart table scan" Smart Scan, "cell single block physical read" index ile tek block okuma demektir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id, sid, sql_id, event, state
+FROM   gv$session
+WHERE  event LIKE 'cell%';</code></pre></div></article>
+<article id="s4"><h3>4. Smart Scan neden kazanç sağlamıyor?</h3><p class="where">Nerede: DB</p><p>Cell'in filtreleme yapmadan block'u olduğu gibi gönderdiği (passthru) ya da Smart Scan'den vazgeçtiği durumların sayaçları. Nedeni ayırmak için başlangıç noktasıdır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id, name, value
+FROM   gv$sysstat
+WHERE  value &gt; 0
+AND   (name LIKE 'cell num%' OR name LIKE '%passthru%')
+ORDER  BY inst_id, value DESC;</code></pre></div></article>
+<article id="s5"><h3>5. Cell&#x27;lerde quarantine var mı?</h3><p class="where">Nerede: On-prem, cell erişimi</p><p>Cell yazılımının sorun çıkardığı için offload'u kapattığı SQL'leri listeler. Yalnızca okur.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>dcli -g cell_group -l celladmin "cellcli -e list quarantine detail"</code></pre></div></article>
+<article id="s6"><h3>6. Index mi hızlı, Smart Scan mi?</h3><p class="where">Nerede: DB</p><p>Aynı SQL'i bir kez olduğu gibi, bir kez /*+ FULL(t) */ ile 2-3 kez çalıştırın. Sonra iki sql_id'yi yazıp çalışma başına süre, CPU ve okunan block'u karşılaştırın.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT sql_id, child_number, executions,
+       ROUND(elapsed_time/1e6/NULLIF(executions,0),2) AS s_per_exec,
+       ROUND(cpu_time/1e6/NULLIF(executions,0),2)     AS cpu_per_exec,
+       ROUND(buffer_gets/NULLIF(executions,0))        AS gets_per_exec,
+       ROUND(io_cell_offload_eligible_bytes/1048576)  AS eligible_mb,
+       ROUND(io_cell_offload_returned_bytes/1048576)  AS returned_mb
+FROM   v$sql
+WHERE  sql_id IN ('&amp;index_li', '&amp;full_scan');</code></pre></div></article>
+</section>
+<section><h2>SQL inceleme</h2>
+<article id="s7"><h3>7. SQL&#x27;in sql_id&#x27;sini ve maliyetini bulmak</h3><p class="where">Nerede: DB</p><p>SQL metninden bir parça yazınca sql_id'yi ve çalışma başına süre, CPU, I/O, block ve satır sayısını getirir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id, sql_id, child_number, plan_hash_value, executions, last_active_time,
+       ROUND(elapsed_time/1e6/NULLIF(executions,0),2)      AS s_per_exec,
+       ROUND(cpu_time/1e6/NULLIF(executions,0),2)          AS cpu_per_exec,
+       ROUND(user_io_wait_time/1e6/NULLIF(executions,0),2) AS io_per_exec,
+       ROUND(buffer_gets/NULLIF(executions,0))             AS gets_per_exec,
+       ROUND(rows_processed/NULLIF(executions,0))          AS rows_per_exec
+FROM   gv$sql
+WHERE  sql_text LIKE '%&amp;metin_parcasi%'
+AND    sql_text NOT LIKE '%gv$sql%'
+ORDER  BY elapsed_time DESC;</code></pre></div></article>
+<article id="s8"><h3>8. Gerçekten kullanılan plan</h3><p class="where">Nerede: DB</p><p>Tahmini planı değil, SQL çalışırken kullanılan planı shared pool'dan okur. SQL'i yeniden çalıştırmaz.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT * FROM TABLE(dbms_xplan.display_cursor('&amp;sql_id', NULL, 'TYPICAL +PEEKED_BINDS'));</code></pre></div></article>
+<article id="s9"><h3>9. Shared pool&#x27;dan çıkmış SQL&#x27;in planı</h3><p class="where">Nerede: DB · Diagnostics Pack</p><p>SQL artık v$sql'de yoksa planını AWR geçmişinden getirir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT * FROM TABLE(dbms_xplan.display_awr('&amp;sql_id'));</code></pre></div></article>
+<article id="s10"><h3>10. Tahmini ve gerçek satır sayıları</h3><p class="where">Nerede: DB</p><p>Optimizer'ın nerede yanıldığını gösterir: E-Rows (tahmin) ile A-Rows (gerçek) arasındaki büyük fark sorunun başladığı adımdır. Üçünü aynı session'da çalıştırın, SQL'in tüm satırlarını çekin.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>ALTER SESSION SET statistics_level = ALL;
+-- incelenen SQL'i burada çalıştırın
+SELECT * FROM TABLE(dbms_xplan.display_cursor(format =&gt; 'ALLSTATS LAST +PREDICATE +PEEKED_BINDS'));</code></pre></div></article>
+<article id="s11"><h3>11. Uygulama hangi bind değerlerini gönderiyor?</h3><p class="where">Nerede: DB</p><p>SQL'i gerçek değerlerle test edebilmek için Oracle'ın yakaladığı son bind değerlerini listeler. Bütün çalışmalar değil, örnekler yakalanır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT child_number, position, name, datatype_string, value_string, last_captured
+FROM   v$sql_bind_capture
+WHERE  sql_id = '&amp;sql_id'
+ORDER  BY child_number, position;</code></pre></div></article>
+<article id="s12"><h3>12. SQL Monitor raporu</h3><p class="where">Nerede: DB · Tuning Pack</p><p>Uzun süren ya da parallel çalışan bir SQL'in hangi adımda ne kadar beklediğini ve kaç satır ürettiğini gösterir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT dbms_sqltune.report_sql_monitor(sql_id =&gt; '&amp;sql_id', type =&gt; 'TEXT') FROM dual;</code></pre></div></article>
+<article id="s13"><h3>13. SQL&#x27;in kesilmemiş tam metni</h3><p class="where">Nerede: DB</p><p>Araçlar uzun SQL metnini yarıda kesiyorsa metni parça parça, sırayla verir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT sql_text
+FROM   v$sqltext_with_newlines
+WHERE  sql_id = '&amp;sql_id'
+ORDER  BY piece;</code></pre></div></article>
+<article id="s14"><h3>14. Şu anda ne çalışıyor, neyi bekliyor?</h3><p class="where">Nerede: DB</p><p>Aktif session'ları, çalıştırdıkları SQL'i ve bekledikleri event'i gösterir. qcsid doluysa satır bir parallel query process'idir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT s.inst_id, s.sid, px.qcsid, s.sql_id, s.event, s.state, s.last_call_et,
+       SUBSTR(q.sql_text,1,80) AS sql_text
+FROM   gv$session s
+LEFT JOIN gv$px_session px ON px.inst_id = s.inst_id AND px.sid = s.sid
+LEFT JOIN gv$sql q ON q.inst_id = s.inst_id AND q.sql_id = s.sql_id
+                  AND q.child_number = s.sql_child_number
+WHERE  s.status = 'ACTIVE' AND s.type = 'USER' AND s.wait_class &lt;&gt; 'Idle'
+ORDER  BY s.last_call_et DESC;</code></pre></div></article>
+<article id="s15"><h3>15. Bir wait event&#x27;i kim üretiyor?</h3><p class="where">Nerede: DB · Diagnostics Pack</p><p>Son bir saatte seçilen event'te en çok bekleyen program ve SQL'leri bulur. Eğitimde control file okumalarının kaynağını ararken kullanıldı: event olarak "control file sequential read" yazın.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT * FROM (
+  SELECT program, module, sql_id, COUNT(*) AS samples
+  FROM   gv$active_session_history
+  WHERE  event = '&amp;event'
+  AND    sample_time &gt; SYSDATE - 1/24
+  GROUP  BY program, module, sql_id
+  ORDER  BY COUNT(*) DESC
+) WHERE rownum &lt;= 15;</code></pre></div></article>
+<article id="s16"><h3>16. Uygulamayı değiştirmeden SQL&#x27;e hint eklemek</h3><p class="where">Nerede: DB · 12.2+ · <span class="w">değişiklik yapar</span></p><p>SQL metnine dokunamadığınızda, SQL Patch hint'i sql_id üzerinden ekler. SQL shared pool'da olmalıdır. Önce test ortamında deneyin; son blok geri alır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>DECLARE
+  l_name VARCHAR2(128);
+BEGIN
+  l_name := dbms_sqldiag.create_sql_patch(
+              sql_id    =&gt; '&amp;sql_id',
+              hint_text =&gt; q'[OPT_PARAM('_push_join_predicate' 'false')]',
+              name      =&gt; 'EGITIM_PATCH');
+END;
+/
+-- geri almak için:
+BEGIN
+  dbms_sqldiag.drop_sql_patch(name =&gt; 'EGITIM_PATCH');
+END;
+/</code></pre></div></article>
+</section>
+<section><h2>Index</h2>
+<article id="s17"><h3>17. Bu index&#x27;i hangi SQL&#x27;ler kullanıyor?</h3><p class="where">Nerede: DB</p><p>Index'i kaldırmadan önce ona bağlı SQL'leri görmek için. Yalnızca shared pool'da duran SQL'leri görür; ay sonu gibi seyrek işler listede çıkmayabilir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT p.sql_id, MAX(s.executions) AS execs, MAX(SUBSTR(s.sql_text,1,100)) AS sql_text
+FROM   gv$sql_plan p
+JOIN   gv$sql s ON s.inst_id = p.inst_id AND s.sql_id = p.sql_id AND s.child_number = p.child_number
+WHERE  p.object_owner = UPPER('&amp;sahip') AND p.object_name = UPPER('&amp;index_adi')
+GROUP  BY p.sql_id
+ORDER  BY execs DESC;</code></pre></div></article>
+<article id="s18"><h3>18. Tabloda hangi index&#x27;ler var, hangi kolonlarda?</h3><p class="where">Nerede: DB</p><p>Yeni index önermeden önce mevcut olanlara ve kolon sırasına bakmak için.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT index_owner, index_name, column_position, column_name
+FROM   all_ind_columns
+WHERE  table_owner = UPPER('&amp;sahip') AND table_name = UPPER('&amp;tablo')
+ORDER  BY index_owner, index_name, column_position;</code></pre></div></article>
+<article id="s19"><h3>19. Index&#x27;i silmeden devre dışı bırakmak</h3><p class="where">Nerede: DB · <span class="w">değişiklik yapar</span></p><p>Index'i optimizer'dan gizler ama güncel tutar. Sorun çıkarsa ikinci komutla hemen geri alınır; DROP'tan önceki güvenli adımdır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>ALTER INDEX sahip.index_adi INVISIBLE;
+-- geri almak için:
+ALTER INDEX sahip.index_adi VISIBLE;</code></pre></div></article>
+</section>
+<section><h2>Flash Cache</h2>
+<article id="s20"><h3>20. Okumaların yüzde kaçı flash&#x27;tan geliyor?</h3><p class="where">Nerede: DB</p><p>Instance açıldığından beri flash cache'ten karşılanan okuma isteklerinin oranı.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id,
+       SUM(CASE WHEN name = 'cell flash cache read hits' THEN value END)     AS flash_hits,
+       SUM(CASE WHEN name = 'physical read total IO requests' THEN value END) AS read_requests,
+       ROUND(100 * SUM(CASE WHEN name = 'cell flash cache read hits' THEN value END)
+           / NULLIF(SUM(CASE WHEN name = 'physical read total IO requests' THEN value END),0),1) AS flash_pct
+FROM   gv$sysstat
+WHERE  name IN ('cell flash cache read hits','physical read total IO requests')
+GROUP  BY inst_id
+ORDER  BY inst_id;</code></pre></div></article>
+<article id="s21"><h3>21. Cache&#x27;ten en çok yararlanan 20 tablo ve index</h3><p class="where">Nerede: DB</p><p>Okumaları disk'e gitmeden karşılanan segment'leri sıralar. Storage index kazancı da bu sayaca dahildir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT * FROM (
+  SELECT owner, object_name, object_type, SUM(value) AS optimized_reads
+  FROM   gv$segment_statistics
+  WHERE  statistic_name = 'optimized physical reads'
+  GROUP  BY owner, object_name, object_type
+  HAVING SUM(value) &gt; 0
+  ORDER  BY SUM(value) DESC
+) WHERE rownum &lt;= 20;</code></pre></div></article>
+<article id="s22"><h3>22. Bir tablonun okumaları cache&#x27;ten mi geliyor?</h3><p class="where">Nerede: DB</p><p>KEEP vermeden önce bakın: iki değer birbirine yakınsa tablo zaten cache'ten okunuyordur ve KEEP'e gerek yoktur.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id, object_name, subobject_name, statistic_name, value
+FROM   gv$segment_statistics
+WHERE  owner = UPPER('&amp;&amp;sahip')
+AND    object_name = UPPER('&amp;&amp;tablo')
+AND    statistic_name IN ('physical read requests', 'optimized physical reads')
+ORDER  BY object_name, subobject_name, inst_id, statistic_name;</code></pre></div></article>
+<article id="s23"><h3>23. Tabloya flash cache önceliği vermek (KEEP)</h3><p class="where">Nerede: DB · <span class="w">ürettiği komutlar değişiklik yapar</span></p><p>Tablo, partition ve index'leri için gereken ALTER komutlarını üretir; kendisi bir şey değiştirmez. Subpartition ve LOB'ları kapsamaz. Geri almak için KEEP yerine DEFAULT yazın.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT CASE s.segment_type
+         WHEN 'TABLE'           THEN 'ALTER TABLE "' || s.owner || '"."' || s.segment_name || '" STORAGE (CELL_FLASH_CACHE KEEP);'
+         WHEN 'TABLE PARTITION' THEN 'ALTER TABLE "' || s.owner || '"."' || s.segment_name || '" MODIFY PARTITION "' || s.partition_name || '" STORAGE (CELL_FLASH_CACHE KEEP);'
+         WHEN 'INDEX'           THEN 'ALTER INDEX "' || s.owner || '"."' || s.segment_name || '" STORAGE (CELL_FLASH_CACHE KEEP);'
+         WHEN 'INDEX PARTITION' THEN 'ALTER INDEX "' || s.owner || '"."' || s.segment_name || '" MODIFY PARTITION "' || s.partition_name || '" STORAGE (CELL_FLASH_CACHE KEEP);'
+       END AS komut,
+       ROUND(s.bytes/1024/1024/1024, 2) AS gb,
+       s.cell_flash_cache AS simdiki
+FROM   dba_segments s
+WHERE  s.segment_type IN ('TABLE', 'TABLE PARTITION', 'INDEX', 'INDEX PARTITION')
+AND  ( (s.owner = UPPER('&amp;&amp;sahip') AND s.segment_name = UPPER('&amp;&amp;tablo'))
+    OR (s.owner, s.segment_name) IN (SELECT owner, index_name
+                                     FROM   dba_indexes
+                                     WHERE  table_owner = UPPER('&amp;&amp;sahip')
+                                     AND    table_name  = UPPER('&amp;&amp;tablo')) )
+ORDER  BY s.bytes DESC;</code></pre></div></article>
+</section>
+<section><h2>PMEM / XRMEM</h2>
+<article id="s24"><h3>24. Okumalar hangi katmandan geliyor?</h3><p class="where">Nerede: DB</p><p>XRMEM, RDMA ve flash'ın okumalardaki payını ve ortalama süresini gösterir. PMEM/XRMEM'in etkisini ölçmek için asıl bakılacak sorgu budur. Katman adları 19.15 ve sonrasında görünür.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id, event, total_waits,
+       ROUND(100 * RATIO_TO_REPORT(total_waits) OVER (PARTITION BY inst_id), 2) AS pct_of_reads,
+       ROUND(time_waited_micro / NULLIF(total_waits, 0), 1) AS avg_us
+FROM   gv$system_event
+WHERE  event LIKE 'cell single block physical read%'
+   OR  event LIKE 'cell multiblock physical read%'
+   OR  event LIKE 'cell list of blocks physical read%'
+ORDER  BY inst_id, total_waits DESC;</code></pre></div></article>
+<article id="s25"><h3>25. Aynı dağılımın saatlik geçmişi</h3><p class="where">Nerede: CDB root · Diagnostics Pack</p><p>Tek block okumaların katmanlara dağılımını son 7 gün için snapshot snapshot gösterir. Yavaşlamanın hangi saatte ve hangi katmanda başladığını bulmak için.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>WITH d AS (
+  SELECT sn.instance_number, sn.end_interval_time, e.event_name,
+         e.total_waits - LAG(e.total_waits) OVER (PARTITION BY sn.dbid, sn.instance_number, sn.startup_time, e.event_name ORDER BY sn.snap_id) AS waits,
+         e.time_waited_micro - LAG(e.time_waited_micro) OVER (PARTITION BY sn.dbid, sn.instance_number, sn.startup_time, e.event_name ORDER BY sn.snap_id) AS us
+  FROM   dba_hist_snapshot sn
+  JOIN   dba_hist_system_event e
+    ON   e.dbid = sn.dbid
+   AND   e.snap_id = sn.snap_id
+   AND   e.instance_number = sn.instance_number
+  WHERE  sn.end_interval_time &gt; SYSDATE - 7
+  AND    e.event_name LIKE 'cell single block physical read%'
+)
+SELECT instance_number,
+       TO_CHAR(end_interval_time, 'YYYY-MM-DD HH24:MI') AS snap_end,
+       event_name, waits,
+       ROUND(100 * RATIO_TO_REPORT(waits) OVER (PARTITION BY instance_number, end_interval_time), 2) AS pct,
+       ROUND(us / NULLIF(waits, 0), 1) AS avg_us
+FROM   d
+WHERE  waits &gt; 0
+ORDER  BY end_interval_time, instance_number, waits DESC;</code></pre></div></article>
+<article id="s26"><h3>26. Bu DB&#x27;de sayaçlar PMEM mi, XRMEM mi diyor?</h3><p class="where">Nerede: DB</p><p>Adlar DB sürümüne göre değişir. Sorguları uyarlamadan önce sisteminizdeki gerçek adları gösterir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id, name, value
+FROM   gv$sysstat
+WHERE  LOWER(name) LIKE '%pmem%'
+   OR  LOWER(name) LIKE '%xrmem%'
+   OR  LOWER(name) LIKE '%rdma%'
+ORDER  BY inst_id, name;</code></pre></div></article>
+</section>
+<section><h2>Sistem, ASM ve cell</h2>
+<article id="s27"><h3>27. DB hangi Exadata modelinde çalışıyor?</h3><p class="where">Nerede: DB</p><p>Cell'lere bağlanmadan model ve cell yazılım sürümünü gösterir. Birden fazla Exadata varken çıktının hangisinden geldiğini ayırmaya yarar.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT (SELECT name FROM v$database) AS db_name, cellname,
+       EXTRACTVALUE(XMLTYPE(confval), '/cli-output/cell/makeModel')      AS make_model,
+       EXTRACTVALUE(XMLTYPE(confval), '/cli-output/cell/releaseVersion') AS cell_version
+FROM   v$cell_config
+WHERE  conftype = 'CELL';</code></pre></div></article>
+<article id="s28"><h3>28. Disk group&#x27;larda gerçekten ne kadar yer var?</h3><p class="where">Nerede: ASM ya da DB</p><p>usable_gb, mirror kopyaları düşüldükten sonra yazılabilecek alandır. free_gb ham değerdir ve yanıltıcıdır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT name, type,
+       ROUND(total_mb/1024)                AS total_gb,
+       ROUND(free_mb/1024)                 AS free_gb,
+       ROUND(required_mirror_free_mb/1024) AS mirror_reserve_gb,
+       ROUND(usable_file_mb/1024)          AS usable_gb,
+       offline_disks
+FROM   v$asm_diskgroup;</code></pre></div></article>
+<article id="s29"><h3>29. Kaç control file var, nerede?</h3><p class="where">Nerede: DB</p><p>Control file'ın tek kopya mı, çoklu mu olduğunu gösterir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT inst_id, name FROM gv$controlfile ORDER BY inst_id, name;</code></pre></div></article>
+<article id="s30"><h3>30. AWR sorgusu neden boş geliyor?</h3><p class="where">Nerede: DB</p><p>Hangi container'da olduğunuzu, AWR'da hangi DBID için snapshot bulunduğunu ve pack ayarını tek satırda gösterir.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS con_name,
+       (SELECT dbid     FROM v$database)  AS cdb_dbid,
+       (SELECT con_dbid FROM v$database)  AS con_dbid,
+       (SELECT value FROM v$parameter
+         WHERE name = 'control_management_pack_access') AS pack_access,
+       h.dbid AS awr_dbid, h.snap_cnt, h.first_snap, h.last_snap
+FROM   dual
+LEFT JOIN (
+  SELECT dbid, COUNT(*) AS snap_cnt,
+         MIN(end_interval_time) AS first_snap,
+         MAX(end_interval_time) AS last_snap
+  FROM   dba_hist_snapshot
+  GROUP  BY dbid
+) h ON 1 = 1;</code></pre></div></article>
+<article id="s31"><h3>31. ExaCC&#x27;de cell&#x27;e bağlanıp IORM ve flash cache&#x27;e bakmak</h3><p class="where">Nerede: ExaCC · grid kullanıcısı</p><p>Cluster adını kendisi bulur, ExaCLI ile bağlanır; yalnızca okur. CELL_IP yerine cellip.ora'daki adreslerden birini yazın. cloud_user şifresi sorulur.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>cat /etc/oracle/cell/network-config/cellip.ora
+CL=$(crsctl get cluster name | awk -F"'" '{print $2}')
+C="exacli -c cloud_user_${CL}@CELL_IP --cookie-jar -e"
+$C 'list iormplan detail'
+$C 'list flashcache detail'
+$C "list metriccurrent where name like 'FC_BY_(USED|ALLOCATED|DIRTY)'"</code></pre></div></article>
+</section>
+<footer>Daha kapsamlı analiz için: <a href="smart-scan-report.sql" download>Smart Scan raporu</a> ve <a href="smart-scan-report-awr.sql" download>AWR'lı sürümü</a>.</footer>
+</main>
+<script>
+document.querySelectorAll('.code button').forEach(b=>b.onclick=async()=>{const c=b.nextElementSibling.textContent;let ok=true;
+  try{await navigator.clipboard.writeText(c)}catch(e){ok=false;const r=document.createRange();r.selectNodeContents(b.nextElementSibling);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+  b.textContent=ok?'Kopyalandı':'Seçildi, Ctrl+C';setTimeout(()=>b.textContent='Kopyala',1800)});
+</script>
+</body></html>

@@ -1,0 +1,355 @@
+Eğitimde çalıştırılan scriptler
+https://burakuysal8.github.io/exadata/egitim-scriptleri.html
+
+
+==============================================================================
+Smart Scan ve Storage Index
+==============================================================================
+
+-- 1. Bir SQL Smart Scan yapmış mı?
+-- Nerede: DB
+-- Amaç  : Tek bir SQL'in okuduğu veriyi, bunun ne kadarının Smart Scan'e uygun olduğunu ve cell'lerden ne kadarının döndüğünü gösterir. eligible_mb 0 ise SQL Smart Scan yapmamıştır.
+SELECT inst_id, sql_id, child_number, executions,
+       ROUND(physical_read_bytes/1048576)            AS read_mb,
+       ROUND(io_cell_offload_eligible_bytes/1048576) AS eligible_mb,
+       ROUND(io_cell_offload_returned_bytes/1048576) AS returned_mb
+FROM   gv$sql
+WHERE  sql_id = '&sql_id'
+ORDER  BY inst_id, child_number;
+
+-- 2. Storage index bu sorguda işe yaradı mı?
+-- Nerede: DB
+-- Amaç  : Test ettiğiniz SQL'den önce ve sonra, aynı session'da çalıştırın. "saved by storage index" satırındaki artış, diskten hiç okunmayan veridir.
+SELECT n.name, ROUND(s.value/1048576) AS mb
+FROM   v$mystat s
+JOIN   v$statname n ON n.statistic# = s.statistic#
+WHERE  n.name IN (
+  'cell physical IO bytes eligible for predicate offload',
+  'cell physical IO bytes saved by storage index',
+  'cell physical IO interconnect bytes returned by smart scan');
+
+-- 3. Şu anda cell'den kim okuyor?
+-- Nerede: DB
+-- Amaç  : Çalışan session'ların cell wait event'lerini gösterir. "cell smart table scan" Smart Scan, "cell single block physical read" index ile tek block okuma demektir.
+SELECT inst_id, sid, sql_id, event, state
+FROM   gv$session
+WHERE  event LIKE 'cell%';
+
+-- 4. Smart Scan neden kazanç sağlamıyor?
+-- Nerede: DB
+-- Amaç  : Cell'in filtreleme yapmadan block'u olduğu gibi gönderdiği (passthru) ya da Smart Scan'den vazgeçtiği durumların sayaçları. Nedeni ayırmak için başlangıç noktasıdır.
+SELECT inst_id, name, value
+FROM   gv$sysstat
+WHERE  value > 0
+AND   (name LIKE 'cell num%' OR name LIKE '%passthru%')
+ORDER  BY inst_id, value DESC;
+
+-- 5. Cell'lerde quarantine var mı?
+-- Nerede: On-prem, cell erişimi
+-- Amaç  : Cell yazılımının sorun çıkardığı için offload'u kapattığı SQL'leri listeler. Yalnızca okur.
+dcli -g cell_group -l celladmin "cellcli -e list quarantine detail"
+
+-- 6. Index mi hızlı, Smart Scan mi?
+-- Nerede: DB
+-- Amaç  : Aynı SQL'i bir kez olduğu gibi, bir kez /*+ FULL(t) */ ile 2-3 kez çalıştırın. Sonra iki sql_id'yi yazıp çalışma başına süre, CPU ve okunan block'u karşılaştırın.
+SELECT sql_id, child_number, executions,
+       ROUND(elapsed_time/1e6/NULLIF(executions,0),2) AS s_per_exec,
+       ROUND(cpu_time/1e6/NULLIF(executions,0),2)     AS cpu_per_exec,
+       ROUND(buffer_gets/NULLIF(executions,0))        AS gets_per_exec,
+       ROUND(io_cell_offload_eligible_bytes/1048576)  AS eligible_mb,
+       ROUND(io_cell_offload_returned_bytes/1048576)  AS returned_mb
+FROM   v$sql
+WHERE  sql_id IN ('&index_li', '&full_scan');
+
+==============================================================================
+SQL inceleme
+==============================================================================
+
+-- 7. SQL'in sql_id'sini ve maliyetini bulmak
+-- Nerede: DB
+-- Amaç  : SQL metninden bir parça yazınca sql_id'yi ve çalışma başına süre, CPU, I/O, block ve satır sayısını getirir.
+SELECT inst_id, sql_id, child_number, plan_hash_value, executions, last_active_time,
+       ROUND(elapsed_time/1e6/NULLIF(executions,0),2)      AS s_per_exec,
+       ROUND(cpu_time/1e6/NULLIF(executions,0),2)          AS cpu_per_exec,
+       ROUND(user_io_wait_time/1e6/NULLIF(executions,0),2) AS io_per_exec,
+       ROUND(buffer_gets/NULLIF(executions,0))             AS gets_per_exec,
+       ROUND(rows_processed/NULLIF(executions,0))          AS rows_per_exec
+FROM   gv$sql
+WHERE  sql_text LIKE '%&metin_parcasi%'
+AND    sql_text NOT LIKE '%gv$sql%'
+ORDER  BY elapsed_time DESC;
+
+-- 8. Gerçekten kullanılan plan
+-- Nerede: DB
+-- Amaç  : Tahmini planı değil, SQL çalışırken kullanılan planı shared pool'dan okur. SQL'i yeniden çalıştırmaz.
+SELECT * FROM TABLE(dbms_xplan.display_cursor('&sql_id', NULL, 'TYPICAL +PEEKED_BINDS'));
+
+-- 9. Shared pool'dan çıkmış SQL'in planı
+-- Nerede: DB · Diagnostics Pack
+-- Amaç  : SQL artık v$sql'de yoksa planını AWR geçmişinden getirir.
+SELECT * FROM TABLE(dbms_xplan.display_awr('&sql_id'));
+
+-- 10. Tahmini ve gerçek satır sayıları
+-- Nerede: DB
+-- Amaç  : Optimizer'ın nerede yanıldığını gösterir: E-Rows (tahmin) ile A-Rows (gerçek) arasındaki büyük fark sorunun başladığı adımdır. Üçünü aynı session'da çalıştırın, SQL'in tüm satırlarını çekin.
+ALTER SESSION SET statistics_level = ALL;
+-- incelenen SQL'i burada çalıştırın
+SELECT * FROM TABLE(dbms_xplan.display_cursor(format => 'ALLSTATS LAST +PREDICATE +PEEKED_BINDS'));
+
+-- 11. Uygulama hangi bind değerlerini gönderiyor?
+-- Nerede: DB
+-- Amaç  : SQL'i gerçek değerlerle test edebilmek için Oracle'ın yakaladığı son bind değerlerini listeler. Bütün çalışmalar değil, örnekler yakalanır.
+SELECT child_number, position, name, datatype_string, value_string, last_captured
+FROM   v$sql_bind_capture
+WHERE  sql_id = '&sql_id'
+ORDER  BY child_number, position;
+
+-- 12. SQL Monitor raporu
+-- Nerede: DB · Tuning Pack
+-- Amaç  : Uzun süren ya da parallel çalışan bir SQL'in hangi adımda ne kadar beklediğini ve kaç satır ürettiğini gösterir.
+SELECT dbms_sqltune.report_sql_monitor(sql_id => '&sql_id', type => 'TEXT') FROM dual;
+
+-- 13. SQL'in kesilmemiş tam metni
+-- Nerede: DB
+-- Amaç  : Araçlar uzun SQL metnini yarıda kesiyorsa metni parça parça, sırayla verir.
+SELECT sql_text
+FROM   v$sqltext_with_newlines
+WHERE  sql_id = '&sql_id'
+ORDER  BY piece;
+
+-- 14. Şu anda ne çalışıyor, neyi bekliyor?
+-- Nerede: DB
+-- Amaç  : Aktif session'ları, çalıştırdıkları SQL'i ve bekledikleri event'i gösterir. qcsid doluysa satır bir parallel query process'idir.
+SELECT s.inst_id, s.sid, px.qcsid, s.sql_id, s.event, s.state, s.last_call_et,
+       SUBSTR(q.sql_text,1,80) AS sql_text
+FROM   gv$session s
+LEFT JOIN gv$px_session px ON px.inst_id = s.inst_id AND px.sid = s.sid
+LEFT JOIN gv$sql q ON q.inst_id = s.inst_id AND q.sql_id = s.sql_id
+                  AND q.child_number = s.sql_child_number
+WHERE  s.status = 'ACTIVE' AND s.type = 'USER' AND s.wait_class <> 'Idle'
+ORDER  BY s.last_call_et DESC;
+
+-- 15. Bir wait event'i kim üretiyor?
+-- Nerede: DB · Diagnostics Pack
+-- Amaç  : Son bir saatte seçilen event'te en çok bekleyen program ve SQL'leri bulur. Eğitimde control file okumalarının kaynağını ararken kullanıldı: event olarak "control file sequential read" yazın.
+SELECT * FROM (
+  SELECT program, module, sql_id, COUNT(*) AS samples
+  FROM   gv$active_session_history
+  WHERE  event = '&event'
+  AND    sample_time > SYSDATE - 1/24
+  GROUP  BY program, module, sql_id
+  ORDER  BY COUNT(*) DESC
+) WHERE rownum <= 15;
+
+-- 16. Uygulamayı değiştirmeden SQL'e hint eklemek
+-- Nerede: DB · 12.2+ · değişiklik yapar
+-- Amaç  : SQL metnine dokunamadığınızda, SQL Patch hint'i sql_id üzerinden ekler. SQL shared pool'da olmalıdır. Önce test ortamında deneyin; son blok geri alır.
+DECLARE
+  l_name VARCHAR2(128);
+BEGIN
+  l_name := dbms_sqldiag.create_sql_patch(
+              sql_id    => '&sql_id',
+              hint_text => q'[OPT_PARAM('_push_join_predicate' 'false')]',
+              name      => 'EGITIM_PATCH');
+END;
+/
+-- geri almak için:
+BEGIN
+  dbms_sqldiag.drop_sql_patch(name => 'EGITIM_PATCH');
+END;
+/
+
+==============================================================================
+Index
+==============================================================================
+
+-- 17. Bu index'i hangi SQL'ler kullanıyor?
+-- Nerede: DB
+-- Amaç  : Index'i kaldırmadan önce ona bağlı SQL'leri görmek için. Yalnızca shared pool'da duran SQL'leri görür; ay sonu gibi seyrek işler listede çıkmayabilir.
+SELECT p.sql_id, MAX(s.executions) AS execs, MAX(SUBSTR(s.sql_text,1,100)) AS sql_text
+FROM   gv$sql_plan p
+JOIN   gv$sql s ON s.inst_id = p.inst_id AND s.sql_id = p.sql_id AND s.child_number = p.child_number
+WHERE  p.object_owner = UPPER('&sahip') AND p.object_name = UPPER('&index_adi')
+GROUP  BY p.sql_id
+ORDER  BY execs DESC;
+
+-- 18. Tabloda hangi index'ler var, hangi kolonlarda?
+-- Nerede: DB
+-- Amaç  : Yeni index önermeden önce mevcut olanlara ve kolon sırasına bakmak için.
+SELECT index_owner, index_name, column_position, column_name
+FROM   all_ind_columns
+WHERE  table_owner = UPPER('&sahip') AND table_name = UPPER('&tablo')
+ORDER  BY index_owner, index_name, column_position;
+
+-- 19. Index'i silmeden devre dışı bırakmak
+-- Nerede: DB · değişiklik yapar
+-- Amaç  : Index'i optimizer'dan gizler ama güncel tutar. Sorun çıkarsa ikinci komutla hemen geri alınır; DROP'tan önceki güvenli adımdır.
+ALTER INDEX sahip.index_adi INVISIBLE;
+-- geri almak için:
+ALTER INDEX sahip.index_adi VISIBLE;
+
+==============================================================================
+Flash Cache
+==============================================================================
+
+-- 20. Okumaların yüzde kaçı flash'tan geliyor?
+-- Nerede: DB
+-- Amaç  : Instance açıldığından beri flash cache'ten karşılanan okuma isteklerinin oranı.
+SELECT inst_id,
+       SUM(CASE WHEN name = 'cell flash cache read hits' THEN value END)     AS flash_hits,
+       SUM(CASE WHEN name = 'physical read total IO requests' THEN value END) AS read_requests,
+       ROUND(100 * SUM(CASE WHEN name = 'cell flash cache read hits' THEN value END)
+           / NULLIF(SUM(CASE WHEN name = 'physical read total IO requests' THEN value END),0),1) AS flash_pct
+FROM   gv$sysstat
+WHERE  name IN ('cell flash cache read hits','physical read total IO requests')
+GROUP  BY inst_id
+ORDER  BY inst_id;
+
+-- 21. Cache'ten en çok yararlanan 20 tablo ve index
+-- Nerede: DB
+-- Amaç  : Okumaları disk'e gitmeden karşılanan segment'leri sıralar. Storage index kazancı da bu sayaca dahildir.
+SELECT * FROM (
+  SELECT owner, object_name, object_type, SUM(value) AS optimized_reads
+  FROM   gv$segment_statistics
+  WHERE  statistic_name = 'optimized physical reads'
+  GROUP  BY owner, object_name, object_type
+  HAVING SUM(value) > 0
+  ORDER  BY SUM(value) DESC
+) WHERE rownum <= 20;
+
+-- 22. Bir tablonun okumaları cache'ten mi geliyor?
+-- Nerede: DB
+-- Amaç  : KEEP vermeden önce bakın: iki değer birbirine yakınsa tablo zaten cache'ten okunuyordur ve KEEP'e gerek yoktur.
+SELECT inst_id, object_name, subobject_name, statistic_name, value
+FROM   gv$segment_statistics
+WHERE  owner = UPPER('&&sahip')
+AND    object_name = UPPER('&&tablo')
+AND    statistic_name IN ('physical read requests', 'optimized physical reads')
+ORDER  BY object_name, subobject_name, inst_id, statistic_name;
+
+-- 23. Tabloya flash cache önceliği vermek (KEEP)
+-- Nerede: DB · ürettiği komutlar değişiklik yapar
+-- Amaç  : Tablo, partition ve index'leri için gereken ALTER komutlarını üretir; kendisi bir şey değiştirmez. Subpartition ve LOB'ları kapsamaz. Geri almak için KEEP yerine DEFAULT yazın.
+SELECT CASE s.segment_type
+         WHEN 'TABLE'           THEN 'ALTER TABLE "' || s.owner || '"."' || s.segment_name || '" STORAGE (CELL_FLASH_CACHE KEEP);'
+         WHEN 'TABLE PARTITION' THEN 'ALTER TABLE "' || s.owner || '"."' || s.segment_name || '" MODIFY PARTITION "' || s.partition_name || '" STORAGE (CELL_FLASH_CACHE KEEP);'
+         WHEN 'INDEX'           THEN 'ALTER INDEX "' || s.owner || '"."' || s.segment_name || '" STORAGE (CELL_FLASH_CACHE KEEP);'
+         WHEN 'INDEX PARTITION' THEN 'ALTER INDEX "' || s.owner || '"."' || s.segment_name || '" MODIFY PARTITION "' || s.partition_name || '" STORAGE (CELL_FLASH_CACHE KEEP);'
+       END AS komut,
+       ROUND(s.bytes/1024/1024/1024, 2) AS gb,
+       s.cell_flash_cache AS simdiki
+FROM   dba_segments s
+WHERE  s.segment_type IN ('TABLE', 'TABLE PARTITION', 'INDEX', 'INDEX PARTITION')
+AND  ( (s.owner = UPPER('&&sahip') AND s.segment_name = UPPER('&&tablo'))
+    OR (s.owner, s.segment_name) IN (SELECT owner, index_name
+                                     FROM   dba_indexes
+                                     WHERE  table_owner = UPPER('&&sahip')
+                                     AND    table_name  = UPPER('&&tablo')) )
+ORDER  BY s.bytes DESC;
+
+==============================================================================
+PMEM / XRMEM
+==============================================================================
+
+-- 24. Okumalar hangi katmandan geliyor?
+-- Nerede: DB
+-- Amaç  : XRMEM, RDMA ve flash'ın okumalardaki payını ve ortalama süresini gösterir. PMEM/XRMEM'in etkisini ölçmek için asıl bakılacak sorgu budur. Katman adları 19.15 ve sonrasında görünür.
+SELECT inst_id, event, total_waits,
+       ROUND(100 * RATIO_TO_REPORT(total_waits) OVER (PARTITION BY inst_id), 2) AS pct_of_reads,
+       ROUND(time_waited_micro / NULLIF(total_waits, 0), 1) AS avg_us
+FROM   gv$system_event
+WHERE  event LIKE 'cell single block physical read%'
+   OR  event LIKE 'cell multiblock physical read%'
+   OR  event LIKE 'cell list of blocks physical read%'
+ORDER  BY inst_id, total_waits DESC;
+
+-- 25. Aynı dağılımın saatlik geçmişi
+-- Nerede: CDB root · Diagnostics Pack
+-- Amaç  : Tek block okumaların katmanlara dağılımını son 7 gün için snapshot snapshot gösterir. Yavaşlamanın hangi saatte ve hangi katmanda başladığını bulmak için.
+WITH d AS (
+  SELECT sn.instance_number, sn.end_interval_time, e.event_name,
+         e.total_waits - LAG(e.total_waits) OVER (PARTITION BY sn.dbid, sn.instance_number, sn.startup_time, e.event_name ORDER BY sn.snap_id) AS waits,
+         e.time_waited_micro - LAG(e.time_waited_micro) OVER (PARTITION BY sn.dbid, sn.instance_number, sn.startup_time, e.event_name ORDER BY sn.snap_id) AS us
+  FROM   dba_hist_snapshot sn
+  JOIN   dba_hist_system_event e
+    ON   e.dbid = sn.dbid
+   AND   e.snap_id = sn.snap_id
+   AND   e.instance_number = sn.instance_number
+  WHERE  sn.end_interval_time > SYSDATE - 7
+  AND    e.event_name LIKE 'cell single block physical read%'
+)
+SELECT instance_number,
+       TO_CHAR(end_interval_time, 'YYYY-MM-DD HH24:MI') AS snap_end,
+       event_name, waits,
+       ROUND(100 * RATIO_TO_REPORT(waits) OVER (PARTITION BY instance_number, end_interval_time), 2) AS pct,
+       ROUND(us / NULLIF(waits, 0), 1) AS avg_us
+FROM   d
+WHERE  waits > 0
+ORDER  BY end_interval_time, instance_number, waits DESC;
+
+-- 26. Bu DB'de sayaçlar PMEM mi, XRMEM mi diyor?
+-- Nerede: DB
+-- Amaç  : Adlar DB sürümüne göre değişir. Sorguları uyarlamadan önce sisteminizdeki gerçek adları gösterir.
+SELECT inst_id, name, value
+FROM   gv$sysstat
+WHERE  LOWER(name) LIKE '%pmem%'
+   OR  LOWER(name) LIKE '%xrmem%'
+   OR  LOWER(name) LIKE '%rdma%'
+ORDER  BY inst_id, name;
+
+==============================================================================
+Sistem, ASM ve cell
+==============================================================================
+
+-- 27. DB hangi Exadata modelinde çalışıyor?
+-- Nerede: DB
+-- Amaç  : Cell'lere bağlanmadan model ve cell yazılım sürümünü gösterir. Birden fazla Exadata varken çıktının hangisinden geldiğini ayırmaya yarar.
+SELECT (SELECT name FROM v$database) AS db_name, cellname,
+       EXTRACTVALUE(XMLTYPE(confval), '/cli-output/cell/makeModel')      AS make_model,
+       EXTRACTVALUE(XMLTYPE(confval), '/cli-output/cell/releaseVersion') AS cell_version
+FROM   v$cell_config
+WHERE  conftype = 'CELL';
+
+-- 28. Disk group'larda gerçekten ne kadar yer var?
+-- Nerede: ASM ya da DB
+-- Amaç  : usable_gb, mirror kopyaları düşüldükten sonra yazılabilecek alandır. free_gb ham değerdir ve yanıltıcıdır.
+SELECT name, type,
+       ROUND(total_mb/1024)                AS total_gb,
+       ROUND(free_mb/1024)                 AS free_gb,
+       ROUND(required_mirror_free_mb/1024) AS mirror_reserve_gb,
+       ROUND(usable_file_mb/1024)          AS usable_gb,
+       offline_disks
+FROM   v$asm_diskgroup;
+
+-- 29. Kaç control file var, nerede?
+-- Nerede: DB
+-- Amaç  : Control file'ın tek kopya mı, çoklu mu olduğunu gösterir.
+SELECT inst_id, name FROM gv$controlfile ORDER BY inst_id, name;
+
+-- 30. AWR sorgusu neden boş geliyor?
+-- Nerede: DB
+-- Amaç  : Hangi container'da olduğunuzu, AWR'da hangi DBID için snapshot bulunduğunu ve pack ayarını tek satırda gösterir.
+SELECT SYS_CONTEXT('USERENV', 'CON_NAME') AS con_name,
+       (SELECT dbid     FROM v$database)  AS cdb_dbid,
+       (SELECT con_dbid FROM v$database)  AS con_dbid,
+       (SELECT value FROM v$parameter
+         WHERE name = 'control_management_pack_access') AS pack_access,
+       h.dbid AS awr_dbid, h.snap_cnt, h.first_snap, h.last_snap
+FROM   dual
+LEFT JOIN (
+  SELECT dbid, COUNT(*) AS snap_cnt,
+         MIN(end_interval_time) AS first_snap,
+         MAX(end_interval_time) AS last_snap
+  FROM   dba_hist_snapshot
+  GROUP  BY dbid
+) h ON 1 = 1;
+
+-- 31. ExaCC'de cell'e bağlanıp IORM ve flash cache'e bakmak
+-- Nerede: ExaCC · grid kullanıcısı
+-- Amaç  : Cluster adını kendisi bulur, ExaCLI ile bağlanır; yalnızca okur. CELL_IP yerine cellip.ora'daki adreslerden birini yazın. cloud_user şifresi sorulur.
+cat /etc/oracle/cell/network-config/cellip.ora
+CL=$(crsctl get cluster name | awk -F"'" '{print $2}')
+C="exacli -c cloud_user_${CL}@CELL_IP --cookie-jar -e"
+$C 'list iormplan detail'
+$C 'list flashcache detail'
+$C "list metriccurrent where name like 'FC_BY_(USED|ALLOCATED|DIRTY)'"
