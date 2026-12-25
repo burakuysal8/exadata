@@ -4,8 +4,8 @@ Oracle Exadata Eğitimi için dökümanlar
 
 ## İçerik
 - `Oracle Exadata donanım ve yazılım sürümleri.pdf`: V1'den X11M'e donanım nesilleri ve 11.2'den 26.2'ye Exadata System Software sürümleri.
-- `index.html`: sitenin açılış sayfası. Exadata yazılım mimarisinin tıkladıkça ilerleyen akışı. Bir SQL sorgusunun DB server'dan (LIBCELL, iDB, RoCE) cell'e (CELLSRV, IORM, Smart Scan) gidip dönüşü; ardından RAC, diskmon/DSKM ve MS/RS/CLI ile yönetim. Canlı: https://burakuysal8.github.io/exadata/ ; her adımın linki var (`#exa-0` … `#exa-9`).
-- `software-architecture-flow.html`: eski linkler çalışsın diye açılış sayfasına yönlendirir.
+- `index.html`: sitenin açılış sayfası, rehber: akışların önerilen sırası, gezinme tuşları, komut dosyaları ve rapor script'lerinin kullanımı. Canlı: https://burakuysal8.github.io/exadata/
+- `software-architecture-flow.html`: Exadata yazılım mimarisinin tıkladıkça ilerleyen akışı. Bir SQL sorgusunun DB server'dan (LIBCELL, iDB, RoCE) cell'e (CELLSRV, IORM, Smart Scan) gidip dönüşü; ardından RAC, diskmon/DSKM ve MS/RS/CLI ile yönetim. Canlı: https://burakuysal8.github.io/exadata/software-architecture-flow.html ; her adımın linki var (`#exa-0` … `#exa-9`).
 - `menu.js`: tüm akışların sağ üstündeki ortak menü. Yeni sayfa veya dosya buradaki listeye eklenir.
 - `network-architecture-flow.html`: Exadata network mimarisinin tıkladıkça ilerleyen akışı: client (BONDETH0, NET3/NET4), management (NET0, ILOM, Ethernet switch, PDU) ve RDMA Network Fabric (RE0/RE1, RoCE). Adım linkleri `#net-0` … `#net-8`.
 - `storage-entities-flow.html`: Bir physical disk'in ASM disk'e dönüşmesi (PHYSICALDISK → LUN → CELLDISK → GRIDDISK → ASM disk), her adımda CellCLI / SQL komutları ve örnek çıktılarla; hot/cold grid disk, failure group'lar ve disk değişimi dahil. Adım linkleri `#disk-0` … `#disk-9`.

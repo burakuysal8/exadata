@@ -1,7 +1,8 @@
 /* Ortak üst menü: her sayfada <header class="top"> hemen ardından yüklenir. Yeni sayfa eklemek için aşağıdaki listelere satır ekleyin. */
 (function(){
 const PAGES=[
-  ['index.html','Software','Software Architecture'],
+  ['index.html','Rehber','Rehber: nereden başlamalı?'],
+  ['software-architecture-flow.html','Software','Software Architecture'],
   ['network-architecture-flow.html','Network','Network Architecture'],
   ['storage-entities-flow.html','Disk → ASM','Physical disk → ASM disk'],
   ['storage-tiers-flow.html','PMEM / Flash','PMEM, Flash, Disk ve RDMA'],
@@ -33,13 +34,13 @@ header.top>span{display:none}
 .menu .panel h2{margin:10px 10px 4px;font:700 12px/1.3 Inter,Arial,sans-serif;color:#E09A00}
 .menu .panel a{display:block;padding:11px 10px;border-radius:8px;white-space:normal}
 .menu .pages,.menu .mini{display:none}
-@media(max-width:1040px){.menu>a,.menu .full{display:none}.menu .pages{display:block}.menu .mini{display:inline}}`;
+@media(max-width:1120px){.menu>a,.menu .full{display:none}.menu .pages{display:block}.menu .mini{display:inline}}`;
 document.head.appendChild(css);
 const cur=h=>h===here?' aria-current="page"':'';
 const nav=document.createElement('nav');nav.className='menu';nav.setAttribute('aria-label','Sayfalar');
 nav.innerHTML=PAGES.map(p=>`<a href="${p[0]}" title="${p[2]}"${cur(p[0])}>${p[1]}</a>`).join('')
   +'<button type="button" aria-expanded="false" aria-controls="menu-panel"><span class="full">Dosyalar ▾</span><span class="mini">Menü ▾</span></button>'
-  +'<div class="panel" id="menu-panel" hidden><div class="pages"><h2>Akışlar</h2>'+PAGES.map(p=>`<a href="${p[0]}"${cur(p[0])}>${p[2]}</a>`).join('')+'</div>'
+  +'<div class="panel" id="menu-panel" hidden><div class="pages"><h2>Sayfalar</h2>'+PAGES.map(p=>`<a href="${p[0]}"${cur(p[0])}>${p[2]}</a>`).join('')+'</div>'
   +FILES.map(g=>`<h2>${g[0]}</h2>`+g[1].map(f=>`<a href="${f[0]}"${f[2]?' download':''}>${f[1]}</a>`).join('')).join('')+'</div>';
 header.appendChild(nav);
 const btn=nav.querySelector('button'),panel=nav.querySelector('.panel');
