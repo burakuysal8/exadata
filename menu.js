@@ -1,12 +1,12 @@
 /* Ortak üst menü: her sayfada <header class="top"> hemen ardından yüklenir. Yeni sayfa eklemek için aşağıdaki listelere satır ekleyin. */
 (function(){
 const PAGES=[
-  ['index.html','Software','Software Architecture'],
+  ['index.html','Rehber','Rehber: nereden başlamalı?'],
+  ['software-architecture-flow.html','Software','Software Architecture'],
   ['network-architecture-flow.html','Network','Network Architecture'],
   ['storage-entities-flow.html','Disk → ASM','Physical disk → ASM disk'],
   ['storage-tiers-flow.html','PMEM / Flash','PMEM, Flash, Disk ve RDMA'],
-  ['smart-scan-flow.html','Smart Scan','Smart Scan ve Storage Index'],
-  ['rehber.html','Rehber','Rehber: nereden başlamalı?']];
+  ['smart-scan-flow.html','Smart Scan','Smart Scan ve Storage Index']];
 const FILES=[
   ['Komutlar (text)',[
     ['storage-entities-commands.txt','Disk katmanları'],
