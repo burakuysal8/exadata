@@ -43,6 +43,9 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:1
 <li><div><h3><a href="smart-scan-flow.html">Smart Scan ve Storage Index</a> <span class="n">12 adım · komutlarla</span></h3><p>Bir SQL'in client'tan cell'lere gidip dönüşü: direct path read kararı, storage index ile elenen region'lar, cell'de filtreleme ve kazancın ölçülmesi.</p></div></li>
 </ol>
 
+<h2>Kısa not: IORM</h2>
+<p>Aynı cell'leri kullanan database'ler arasında I/O nasıl paylaştırılır? Çalışma mantığı, objective seçenekleri ve hangi komut ne işe yarar: <a href="iorm.html">IORM notlarını aç</a>.</p>
+
 <h2>Akışlarda gezinme</h2>
 <div class="wrap"><table>
 <tr><th>Ne yapmak istiyorsunuz?</th><th>Nasıl?</th></tr>
@@ -55,6 +58,9 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:1
 <h2>Komut dosyaları</h2>
 <p>Akışlardaki CellCLI ve SQL komutlarının düz metin hali, kopyalayıp kullanmak için: <a href="storage-entities-commands.txt">Disk katmanları</a>, <a href="storage-tiers-commands.txt">PMEM, Flash, Disk</a>, <a href="smart-scan-commands.txt">Smart Scan</a>.</p>
 <p>Disk ve cell ayarını değiştiren komutları production'da denemeden önce ne yaptıklarını kontrol edin.</p>
+
+<h2>Eğitimde çalıştırılan scriptler</h2>
+<p>Smart Scan, SQL inceleme, index, Flash Cache, XRMEM, ASM ve cell için hazır sorgular; her birinin üstünde ne amaçla yazıldığı var: <a href="egitim-scriptleri.html">scriptleri aç</a>.</p>
 
 <h2>Smart Scan raporları</h2>
 <p>Hangi SQL'ler Smart Scan'den faydalandı, hangileri index kullandı, hangileri Smart Scan ile hızlanabilir? İki script de aynı 10 bölümü üretir, yalnızca SELECT çalıştırır.</p>
