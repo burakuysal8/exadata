@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toplu veri yükleme: kısa notlar</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500..700&family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ECEAE3;color:#14213D;font:17px/1.6 Inter,Arial,sans-serif}
+header.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:12px;padding:0 max(2vw,10px);background:#14213D;color:#F7F6F2}
+header.top b{font:700 17px Space Grotesk,Arial,sans-serif;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{max-width:860px;margin:0 auto;padding:40px 20px 64px}
+h1,main h2,main h3{font-family:Space Grotesk,Arial,sans-serif;line-height:1.2}
+h1{margin:0 0 10px;font-size:clamp(28px,5vw,40px)}
+main h2{margin:48px 0 12px;font-size:25px}
+main h3{margin:0 0 4px;font-size:20px}
+p{margin:0 0 12px}
+main a{color:#8A5600;font-weight:600}
+main a:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:#FFFEFB}
+th,td{padding:10px 14px;border:1px solid #DDD9CE;text-align:left;vertical-align:top;font-size:16px}
+th{background:#14213D;color:#F7F6F2}
+kbd,code{font:14px JetBrains Mono,Consolas,monospace}
+kbd{padding:2px 7px;border:1px solid #BDB8AA;border-radius:5px;background:#FFFEFB;white-space:nowrap}
+pre{margin:0 0 14px;padding:14px 16px;border-radius:8px;background:#0B1426;color:#E8EDF6;overflow-x:auto}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:15px;color:#4A5568}
+.toc{columns:2;column-gap:36px;margin:0;padding:0;list-style:none}
+.toc li{break-inside:avoid;padding:3px 0}
+.toc a{font-weight:400}
+main>h3{margin-top:24px}
+pre code{font-variant-ligatures:none}
+main section{margin-top:52px}
+main section>h2{margin:0;padding-top:22px;border-top:3px solid #14213D}
+article{margin-top:32px;scroll-margin-top:76px}
+.where{margin:0 0 6px;font-size:14px;color:#4A5568}
+.where .w{color:#A3260F;font-weight:700}
+.code{position:relative}
+.code pre{padding:48px 16px 14px;font-size:14px;line-height:1.5}
+.code button{position:absolute;right:8px;top:8px;height:32px;padding:0 12px;border-radius:6px;border:1px solid #51607A;background:#1C2A45;color:#F7F6F2;font:600 13px Inter,Arial,sans-serif;cursor:pointer}
+.code button:hover{background:#2B3C5E}
+.code button:focus-visible{outline:3px solid #E09A00}
+@media(max-width:640px){.toc{columns:1}}
+.steps{margin:18px 0 0;padding:0 0 0 24px}
+.steps li{padding:4px 0 4px 6px}
+.steps li::marker{font-weight:700;color:#8A5600}
+figure{margin:26px 0 0;padding:20px;background:#FFFEFB;border:1px solid #DDD9CE;border-radius:10px}
+figcaption{margin-top:14px;font-size:15px;color:#4A5568}
+.bar{display:flex;height:44px;margin:4px 0 16px;border-radius:6px;overflow:hidden;font:700 15px Space Grotesk,Arial,sans-serif}
+.bar span{display:grid;place-items:center;min-width:0;white-space:nowrap}
+.p{background:#14213D;color:#FFF}.t{background:#E09A00;color:#14213D}.d{background:#1E7461;color:#FFF}
+.lbl{margin:0;font-size:15px;font-weight:600}
+td code{white-space:nowrap}
+</style></head><body>
+<header class="top"><b>Toplu veri yükleme</b></header>
+<script src="menu.js"></script>
+<main>
+<h1>Büyük dosyalar Exadata'ya nasıl hızlı yüklenir?</h1>
+<p>Kısa cevap: dosyayı Exadata'nın görebildiği bir yere koyun, external table olarak tanımlayın, paralel ve direct path yükleyin.</p>
+<section><h2>Yol nasıl işler?</h2>
+<ol class="steps">
+<li>Kaynak sistem veriyi <b>dosyaya</b> yazar; dosyalar Exadata'nın görebildiği bir <b>staging alanına</b> kopyalanır.</li>
+<li>Dosyalar <b>external table</b> olarak tanımlanır: veri henüz yüklenmeden SQL ile okunabilir.</li>
+<li><code>CREATE TABLE AS SELECT</code> ya da <code>INSERT /*+ APPEND */</code> ile <b>paralel ve direct path</b> yüklenir.</li>
+<li>Dönüştürme ve sıralama aynı SQL'de yapılır; ara tabloya çoğu zaman gerek kalmaz.</li>
+</ol>
+<p style="margin-top:14px">Dosyaya hiç yazmadan, GoldenGate gibi bir araçla doğrudan database'e yüklemek de mümkündür.</p>
+</section>
+<section><h2>Dosyalar nerede dursun?</h2>
+<div class="wrap" style="margin-top:16px"><table>
+<tr><th>Staging alanı</th><th>Artısı</th><th>Eksisi</th><th>Ne zaman?</th></tr>
+<tr><td><b>DBFS</b></td><td>Dosyalar database içinde: RMAN ve Data Guard onları da korur</td><td>Exadata'da yer kaplar, snapshot yok</td><td>Dosyalar veriyle birlikte korunmalıysa</td></tr>
+<tr><td><b>ACFS</b></td><td>Snapshot gibi dosya sistemi özellikleri, çok sayıda küçük dosyada daha hızlı</td><td>Exadata'da yer kaplar, yedeği ayrıca alınır</td><td>Genel amaçlı paylaşılan dosya sistemi gerekiyorsa</td></tr>
+<tr><td><b>NAS / ZFS Storage</b></td><td>Exadata'da yer kaplamaz, ucuz ve büyük</td><td>Hız network'e bağlı, yedeği ayrıca alınır</td><td>Kaynak sistemler zaten NAS'a yazıyorsa</td></tr>
+<tr><td><b>SAN</b></td><td>Mevcut yatırım kullanılır</td><td>Doğrudan bağlanamaz; aradaki sunucu darboğaz olabilir</td><td>Başka seçenek yoksa</td></tr>
+</table></div>
+<p style="margin-top:14px">Database server'ın kendi yerel disklerini staging için kullanmayın.</p>
+</section>
+<section><h2>Dosyaları hazırlarken</h2>
+<ul>
+<li>Oracle büyük bir düz dosyayı kendisi <b>10 MB'lık parçalara</b> böler. Tek dosya da paralel yüklenir, elle bölmek gerekmez.</li>
+<li><b>Sıkıştırılmış dosya bölünemez.</b> Her dosyayı tek process okur; paralellik için çok sayıda dosya verin.</li>
+<li>Çok dosya varsa boyutları <b>yakın</b> tutun. Farklılarsa external table'da büyükten küçüğe sıralayın.</li>
+</ul>
+</section>
+<section><h2>Komutlar</h2>
+<p style="margin-top:12px">Düz metin hali: <a href="bulk-data-loading-commands.txt">bulk-data-loading-commands.txt</a>. Büyük harfli yer tutucuları ve disk group adlarını kendi sisteminize göre değiştirin.</p>
+<article id="k1"><h3>1. Dosyayı external table olarak tanımlamak</h3><p class="where">Nerede: Hedef DB · <span class="w">değişiklik yapar</span></p><p>Dosyayı yüklemeden SQL ile okunur hale getirir. Hatalı satırlar log dizinindeki bad dosyasına yazılır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CREATE DIRECTORY stage_dir AS '/data/mydbfs/stage';
+CREATE DIRECTORY log_dir   AS '/data/mydbfs/log';
+GRANT READ        ON DIRECTORY stage_dir TO dwh;
+GRANT READ, WRITE ON DIRECTORY log_dir   TO dwh;
+
+CREATE TABLE dwh.satis_ext (
+  satis_id  NUMBER,
+  tarih     DATE,
+  tutar     NUMBER
+)
+ORGANIZATION EXTERNAL (
+  TYPE ORACLE_LOADER
+  DEFAULT DIRECTORY stage_dir
+  ACCESS PARAMETERS (
+    RECORDS DELIMITED BY NEWLINE
+    BADFILE log_dir:'satis_%p.bad'
+    LOGFILE log_dir:'satis_%p.log'
+    FIELDS TERMINATED BY ';' MISSING FIELD VALUES ARE NULL
+    (satis_id, tarih CHAR(10) DATE_FORMAT DATE MASK "YYYY-MM-DD", tutar)
+  )
+  LOCATION ('satis_1.csv', 'satis_2.csv')
+)
+PARALLEL 8 REJECT LIMIT 100;</code></pre></div></article>
+<article id="k2"><h3>2. Yeni tabloya yüklemek (CTAS)</h3><p class="where">Nerede: Hedef DB · <span class="w">değişiklik yapar</span></p><p>Kendiliğinden direct path çalışır. ORDER BY, storage index'in sonraki sorgularda işe yaraması içindir: en çok filtrelenen kolona göre sıralayın.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CREATE TABLE dwh.satis
+  STORAGE (INITIAL 8M) PARALLEL 8
+AS
+SELECT satis_id, tarih, tutar
+FROM   dwh.satis_ext
+ORDER  BY tarih;</code></pre></div></article>
+<article id="k3"><h3>3. Var olan tabloya yüklemek</h3><p class="where">Nerede: Hedef DB · <span class="w">değişiklik yapar</span></p><p>INSERT'te iki şeyi ayrıca istemek gerekir: parallel DML ve APPEND. COMMIT'ten önce aynı session tabloyu okuyamaz (ORA-12838).</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>ALTER SESSION ENABLE PARALLEL DML;
+
+INSERT /*+ APPEND PARALLEL(s, 8) */ INTO dwh.satis s
+SELECT satis_id, tarih, tutar
+FROM   dwh.satis_ext;
+
+COMMIT;</code></pre></div></article>
+<article id="k4"><h3>4. Gerçekten direct path mi çalıştı?</h3><p class="where">Nerede: Hedef DB · yalnızca okur</p><p>INSERT'ten hemen sonra, COMMIT'ten önce aynı session'da çalıştırın. Planda LOAD AS SELECT görünmeli; LOAD TABLE CONVENTIONAL yazıyorsa APPEND dikkate alınmamıştır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>SELECT * FROM TABLE(dbms_xplan.display_cursor(NULL, NULL, 'BASIC +PARALLEL +NOTE'));</code></pre></div></article>
+<article id="k5"><h3>5. Canlı tabloya partition ile eklemek</h3><p class="where">Nerede: Hedef DB · <span class="w">değişiklik yapar</span></p><p>Veri önce aynı yapıda ayrı bir tabloya yüklenir, sonra partition ile yer değiştirir. Kullanıcılar yükleme boyunca eski veriyi görür.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>ALTER TABLE dwh.satis_part
+  EXCHANGE PARTITION p_2026_12 WITH TABLE dwh.satis_yeni
+  INCLUDING INDEXES WITHOUT VALIDATION;</code></pre></div></article>
+<article id="k6"><h3>6. DBFS alanını oluşturmak</h3><p class="where">Nerede: Staging DB · <span class="w">değişiklik yapar</span></p><p>DBFS seçtiyseniz: dosyaların duracağı tablespace, kullanıcı ve dosya sistemi. Script'i dbfs kullanıcısıyla çalıştırın.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CREATE BIGFILE TABLESPACE dbfs_ts DATAFILE '+DATA'
+  SIZE 32G AUTOEXTEND ON NEXT 8G MAXSIZE 300G
+  EXTENT MANAGEMENT LOCAL AUTOALLOCATE SEGMENT SPACE MANAGEMENT AUTO;
+
+CREATE USER dbfs IDENTIFIED BY "GUCLU_SIFRE" QUOTA UNLIMITED ON dbfs_ts;
+GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW, CREATE PROCEDURE, dbfs_role TO dbfs;
+
+-- dbfs kullanıcısıyla bağlanıp:
+@?/rdbms/admin/dbfs_create_filesystem.sql dbfs_ts mydbfs</code></pre></div></article>
+<article id="k7"><h3>7. DBFS'i sunuculara bağlamak</h3><p class="where">Nerede: DB server · <span class="w">değişiklik yapar</span></p><p>İlk dört satır root ile her sunucuyu hazırlar, sonuncusu oracle ile dosya sistemini /data altına bağlar. Kalıcı kullanımda şifre dosyası yerine Oracle Wallet ve Clusterware kullanın (MOS 1054431.1).</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>dcli -g ~/dbs_group -l root usermod -a -G fuse oracle
+dcli -g ~/dbs_group -l root "echo user_allow_other &gt; /etc/fuse.conf"
+dcli -g ~/dbs_group -l root chmod 644 /etc/fuse.conf
+dcli -g ~/dbs_group -l root "mkdir -p /data; chown oracle:dba /data"
+
+nohup $ORACLE_HOME/bin/dbfs_client dbfs@STAGING_DB -o allow_other,direct_io /data &lt; passwd.txt &amp;</code></pre></div></article>
+</section>
+<section><h2>Dikkat</h2>
+<ul>
+<li><code>APPEND</code> tabloyu COMMIT'e kadar <b>kilitler</b>; aynı anda başka yazma olmaz. Tabloda açık trigger ya da foreign key varsa sessizce normal INSERT'e döner.</li>
+<li><code>NOLOGGING</code> yüklemeyi hızlandırır ama o veri redo'dan <b>kurtarılamaz</b>. Yüklemeden sonra yedek alın; Data Guard varsa kullanmayın.</li>
+<li>HCC sıkıştırmasından tam yararlanmak için direct path ile yükleyin.</li>
+<li>Elinizde çalışan SQL*Loader script'leri varsa atmanız gerekmez; o da paralel direct path yükler. External table'ın farkı, veriyi yüklerken SQL ile işleyebilmesidir.</li>
+</ul>
+</section>
+<footer>Kaynak: eğitimin "Bulk Data Loading" sunumu.</footer>
+</main>
+<script>
+document.querySelectorAll('.code button').forEach(b=>b.onclick=async()=>{const c=b.nextElementSibling.textContent;let ok=true;
+  try{await navigator.clipboard.writeText(c)}catch(e){ok=false;const r=document.createRange();r.selectNodeContents(b.nextElementSibling);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+  b.textContent=ok?'Kopyalandı':'Seçildi, Ctrl+C';setTimeout(()=>b.textContent='Kopyala',1800)});
+</script>
+</body></html>

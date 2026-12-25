@@ -1,0 +1,91 @@
+Backup ve recovery: komutlar
+https://burakuysal8.github.io/exadata/backup-recovery.html
+
+
+-- 1. Temel RMAN ayarları
+-- Nerede: RMAN · değişiklik yapar
+-- Amaç  : Control file her yedekte kendiliğinden yedeklenir ve channel sayısı sabitlenir. Database başına bir kez yapılır.
+CONFIGURE CONTROLFILE AUTOBACKUP ON;
+CONFIGURE DEVICE TYPE DISK PARALLELISM 8;
+
+-- 2. Block change tracking'i açmak
+-- Nerede: DB · değişiklik yapar
+-- Amaç  : Değişen block'ları bir dosyada tutar; L1 yedek tüm database'i taramaz. Günlük değişim %20'nin altındaysa kazancı büyüktür, üstündeyse önce ölçün.
+ALTER DATABASE ENABLE BLOCK CHANGE TRACKING USING FILE '+DATA';
+
+SELECT status, filename FROM v$block_change_tracking;
+
+-- 3. FRA'ya tam yedek
+-- Nerede: RMAN
+-- Amaç  : SECTION SIZE, büyük bir dosyayı channel'lar arasında böler. Hesabı: dosya boyutu / (channel x 2). Örnek: 2 TB dosya ve 16 channel için 64G.
+BACKUP DEVICE TYPE DISK SECTION SIZE 64G DATABASE PLUS ARCHIVELOG NOT BACKED UP;
+
+-- 4. FRA'da hep güncel kopya tutmak
+-- Nerede: RMAN
+-- Amaç  : Her gün aynı blok çalışır: önce dünkü L1 kopyaya işlenir, sonra yeni L1 alınır. İlk çalıştırmada kopya olmadığı için L0 oluşturur.
+RUN {
+  RECOVER COPY OF DATABASE WITH TAG 'GUNLUK' UNTIL TIME 'SYSDATE-1';
+  BACKUP INCREMENTAL LEVEL 1 FOR RECOVER OF COPY WITH TAG 'GUNLUK'
+    DATABASE PLUS ARCHIVELOG NOT BACKED UP;
+}
+
+-- 5. ZDLRA'ya günlük yedek
+-- Nerede: RMAN · ZDLRA
+-- Amaç  : Her gün yalnızca değişen block'lar gider. FILESPERSET 1, cihazın tam yedeği kendisinin oluşturması için önerilir.
+BACKUP DEVICE TYPE SBT CUMULATIVE INCREMENTAL LEVEL 1 FILESPERSET 1
+  SECTION SIZE 32G DATABASE PLUS ARCHIVELOG NOT BACKED UP FILESPERSET 32;
+
+-- 6. Tape ya da cloud'a yedek
+-- Nerede: RMAN
+-- Amaç  : Pazar L0, diğer günler L1. SBT channel'ı tape yazılımının ya da Oracle cloud modülünün kurulu olmasını ister.
+-- haftada bir
+BACKUP DEVICE TYPE SBT INCREMENTAL LEVEL 0 DATABASE PLUS ARCHIVELOG NOT BACKED UP;
+-- diğer günler
+BACKUP DEVICE TYPE SBT INCREMENTAL LEVEL 1 CUMULATIVE DATABASE PLUS ARCHIVELOG NOT BACKED UP;
+
+-- 7. Archived log'lar ne zaman silinebilir?
+-- Nerede: RMAN · değişiklik yapar
+-- Amaç  : FRA dolduğunda database'in hangi log'ları silebileceğini belirler. Yalnızca hedefinize uyan satırı çalıştırın.
+-- yedek FRA'da
+CONFIGURE ARCHIVELOG DELETION POLICY TO BACKED UP 1 TIMES TO DISK;
+-- yedek tape ya da cloud'da
+CONFIGURE ARCHIVELOG DELETION POLICY TO BACKED UP 1 TIMES TO SBT;
+-- ZDLRA ve standby birlikte
+CONFIGURE ARCHIVELOG DELETION POLICY TO SHIPPED TO ALL STANDBY BACKED UP 1 TIMES TO SBT;
+
+-- 8. Yedek gerçekten geri dönebilir mi?
+-- Nerede: RMAN
+-- Amaç  : VALIDATE yedeği baştan sona okur ve block'ları kontrol eder, database'e bir şey yazmaz. Ayda bir, en geç üç ayda bir çalıştırın. Cloud'daki yedekte indirme ücreti doğabilir.
+CROSSCHECK BACKUP;
+CROSSCHECK ARCHIVELOG ALL;
+RESTORE DATABASE VALIDATE;
+
+-- 9. RMAN çıktısını saklamak
+-- Nerede: DB server
+-- Amaç  : Sorun olduğunda ne çalıştığını saniyesiyle görmek için.
+export NLS_DATE_FORMAT='YYYY-MM-DD HH24:MI:SS'
+rman target / log=/home/oracle/rman_$(date +%Y%m%d).log append
+
+-- 10. Son yedekler başarılı mı?
+-- Nerede: DB · yalnızca okur
+-- Amaç  : Son 14 günün yedeklerini durum, süre ve boyutla listeler.
+SELECT input_type, status,
+       TO_CHAR(start_time, 'YYYY-MM-DD HH24:MI') AS basladi,
+       ROUND(elapsed_seconds/60)                 AS dakika,
+       input_bytes_display                       AS okunan,
+       output_bytes_display                      AS yazilan
+FROM   v$rman_backup_job_details
+WHERE  start_time > SYSDATE - 14
+ORDER  BY start_time DESC;
+
+-- 11. Block change tracking işe yarıyor mu?
+-- Nerede: DB · yalnızca okur
+-- Amaç  : L1 yedekte database'in yüzde kaçının okunduğunu gösterir. bct NO ise ya da okunan_pct 100'e yakınsa tüm dosyalar taranıyordur.
+SELECT TRUNC(completion_time) AS gun, used_change_tracking AS bct,
+       ROUND(100 * SUM(blocks_read) / NULLIF(SUM(datafile_blocks), 0), 1) AS okunan_pct
+FROM   v$backup_datafile
+WHERE  incremental_level = 1
+AND    file# > 0
+AND    completion_time > SYSDATE - 14
+GROUP  BY TRUNC(completion_time), used_change_tracking
+ORDER  BY gun DESC;

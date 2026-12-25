@@ -7,6 +7,8 @@ Oracle Exadata Eğitimi için dökümanlar
 - `index.html`: sitenin açılış sayfası, rehber: akışların önerilen sırası, gezinme tuşları, komut dosyaları ve rapor script'lerinin kullanımı. Canlı: https://burakuysal8.github.io/exadata/
 - `software-architecture-flow.html`: Exadata yazılım mimarisinin tıkladıkça ilerleyen akışı. Bir SQL sorgusunun DB server'dan (LIBCELL, iDB, RoCE) cell'e (CELLSRV, IORM, Smart Scan) gidip dönüşü; ardından RAC, diskmon/DSKM ve MS/RS/CLI ile yönetim. Canlı: https://burakuysal8.github.io/exadata/software-architecture-flow.html ; her adımın linki var (`#exa-0` … `#exa-9`).
 - `iorm.html`: IORM kısa notları: nasıl çalışır, planlar, objective ve komutlar. Düz metin: `iorm-commands.txt`.
+- `bulk-data-loading.html`: toplu veri yükleme notları: staging alanları, external table, direct path. Düz metin: `bulk-data-loading-commands.txt`.
+- `backup-recovery.html`: backup ve recovery notları: yedek hedefleri, düzen, RMAN komutları. Düz metin: `backup-recovery-commands.txt`.
 - `egitim-scriptleri.html`: eğitimde çalıştırılan scriptler, her birinin amacı ve nerede çalıştırılacağı ile. Düz metin: `egitim-scriptleri.txt`.
 - `menu.js`: tüm akışların sağ üstündeki ortak menü. Yeni sayfa veya dosya buradaki listeye eklenir.
 - `network-architecture-flow.html`: Exadata network mimarisinin tıkladıkça ilerleyen akışı: client (BONDETH0, NET3/NET4), management (NET0, ILOM, Ethernet switch, PDU) ve RDMA Network Fabric (RE0/RE1, RoCE). Adım linkleri `#net-0` … `#net-8`.
