@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PMEM, Flash ve Disk komutları</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500..700&family=Inter:wght@400;600;700&family=JetBrains+Mono&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ECEAE3;color:#14213D;font:17px/1.6 Inter,Arial,sans-serif}
+header.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:center;gap:12px;padding:0 max(2vw,10px);background:#14213D;color:#F7F6F2}
+header.top b{font:700 17px Space Grotesk,Arial,sans-serif;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{max-width:860px;margin:0 auto;padding:40px 20px 64px}
+h1,main h2,main h3{font-family:Space Grotesk,Arial,sans-serif;line-height:1.2}
+h1{margin:0 0 10px;font-size:clamp(28px,5vw,40px)}
+main h2{margin:48px 0 12px;font-size:25px}
+main h3{margin:0 0 4px;font-size:20px}
+p{margin:0 0 12px}
+main a{color:#8A5600;font-weight:600}
+main a:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:#FFFEFB}
+th,td{padding:10px 14px;border:1px solid #DDD9CE;text-align:left;vertical-align:top;font-size:16px}
+th{background:#14213D;color:#F7F6F2}
+kbd,code{font:14px JetBrains Mono,Consolas,monospace}
+kbd{padding:2px 7px;border:1px solid #BDB8AA;border-radius:5px;background:#FFFEFB;white-space:nowrap}
+pre{margin:0 0 14px;padding:14px 16px;border-radius:8px;background:#0B1426;color:#E8EDF6;overflow-x:auto}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:15px;color:#4A5568}
+.toc{columns:2;column-gap:36px;margin:0;padding:0;list-style:none}
+.toc li{break-inside:avoid;padding:3px 0}
+.toc a{font-weight:400}
+main>h3{margin-top:24px}
+pre code{font-variant-ligatures:none}
+main section{margin-top:52px}
+main section>h2{margin:0;padding-top:22px;border-top:3px solid #14213D}
+article{margin-top:32px;scroll-margin-top:76px}
+.where{margin:0 0 6px;font-size:14px;color:#4A5568}
+.where .w{color:#A3260F;font-weight:700}
+.code{position:relative}
+.code pre{padding:48px 16px 14px;font-size:14px;line-height:1.5}
+.code button{position:absolute;right:8px;top:8px;height:32px;padding:0 12px;border-radius:6px;border:1px solid #51607A;background:#1C2A45;color:#F7F6F2;font:600 13px Inter,Arial,sans-serif;cursor:pointer}
+.code button:hover{background:#2B3C5E}
+.code button:focus-visible{outline:3px solid #E09A00}
+@media(max-width:640px){.toc{columns:1}}
+.steps{margin:18px 0 0;padding:0 0 0 24px}
+.steps li{padding:4px 0 4px 6px}
+.steps li::marker{font-weight:700;color:#8A5600}
+figure{margin:26px 0 0;padding:20px;background:#FFFEFB;border:1px solid #DDD9CE;border-radius:10px}
+figcaption{margin-top:14px;font-size:15px;color:#4A5568}
+.bar{display:flex;height:44px;margin:4px 0 16px;border-radius:6px;overflow:hidden;font:700 15px Space Grotesk,Arial,sans-serif}
+.bar span{display:grid;place-items:center;min-width:0;white-space:nowrap}
+.p{background:#14213D;color:#FFF}.t{background:#E09A00;color:#14213D}.d{background:#1E7461;color:#FFF}
+.lbl{margin:0;font-size:15px;font-weight:600}
+td code{white-space:nowrap}
+main{max-width:1100px}
+</style><style>html{visibility:hidden}html::before{content:"Bu sayfa yalnızca yayınlandığı adreste açılır.";visibility:visible;position:fixed;top:40px;left:40px;font:18px sans-serif}</style><script src="kilit.js"></script></head><body>
+<header class="top"><b>PMEM, Flash ve Disk komutları</b></header>
+<script src="menu.js"></script>
+<main>
+<h1>PMEM, Flash ve Disk komutları</h1>
+<p>Kopyala düğmesi metnin tamamını alır.</p>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>Exadata storage katmanları: PMEM, Flash, Disk ve RDMA
+Komutlar (storage-tiers-flow.html akışındaki sırayla)
+Canlı akış: https://burakuysal8.github.io/exadata/storage-tiers-flow.html
+
+Notlar:
+  - "SQL&gt;" satırları DB server'da, "CellCLI&gt;" satırları storage server'da çalışır.
+  - ExaCC / ExaDB'de CellCLI yerine DB node'dan ExaCLI kullanılır; bazı komutlara izin verilmeyebilir.
+  - Çıktılar ve değerler örnektir; PMEM komutları yalnızca PMEM'li modellerde sonuç verir.
+
+========================================================================
+0 · Büyük resim: üç katman, iki yol   [cel01 · katmanları görmek]
+========================================================================
+# Storage server veriyi üç katmanda tutar: PMEM en sık okunan (hot), Flash sık okunan (warm), Disk verinin tamamı (cold).
+# Compute server Flash ve Disk'e CELLSRV üzerinden, PMEM'e ise RDMA ile doğrudan ulaşır. Sırayla her parçaya bakacağız.
+
+-- Bu sunucudaki cell disk'ler, türlerine göre
+CellCLI&gt; LIST CELLDISK ATTRIBUTES name, diskType, size
+    | CD_00_cel01   HardDisk    ...
+    | CD_01_cel01   HardDisk    ...
+    | FD_00_cel01   FlashDisk   ...
+    | PM_00_cel01   PMEM        ...
+
+-- PMEM satırı yalnızca X8M ve X9M'de görünür.
+-- X10M ve sonrasında yerini XRMEM alır (15. adım).
+
+-- ExaCC / ExaDB'de cell'e giriş yoktur; aynı LIST
+-- komutları DB node'dan ExaCLI ile çalışır:
+$ exacli -c cloud_user_&lt;cluster&gt;@&lt;cell_ip&gt;
+
+========================================================================
+1 · Compute Server: önce kendi belleğine bakar   [DB server · buffer cache]
+========================================================================
+# SQL bir block istediğinde session önce buffer cache'e bakar. Block oradaysa storage'a hiç gidilmez; en hızlı okuma budur.
+# Block yoksa (cache miss) storage server'dan istenir. Alttaki üç katman bu andan sonra devreye girer.
+
+-- Bellekten okuma / storage'a giden okuma
+SQL&gt; SELECT name, value FROM v$sysstat
+     WHERE name IN ('session logical reads',
+                    'physical reads cache');
+
+    | NAME                          VALUE
+    | session logical reads     984512330
+    | physical reads cache        2145980
+
+-- Bu örnekte okumaların çoğu bellekte bitmiş.
+-- Ama mantıksal okuma bedava değildir: CPU harcar.
+-- Milyarlarca buffer get yapan SQL'i hızlı storage
+-- değil, SQL'in düzeltilmesi hızlandırır.
+
+========================================================================
+2 · RoCE: compute ile storage arasındaki ağ   [DB server · ağ]
+========================================================================
+# RoCE (RDMA over Converged Ethernet), compute ve storage server'ları bağlayan özel iç ağdır. X8M ile InfiniBand'in yerini aldı.
+# Aynı ağ iki tür trafik taşır: CELLSRV'ye giden iDB istekleri ve storage belleğini doğrudan okuyan RDMA.
+
+-- Bu veritabanının gördüğü storage server'lar
+SQL&gt; SELECT cell_path FROM v$cell;
+    | 192.168.10.5;192.168.10.6
+    | 192.168.10.7;192.168.10.8
+    | 192.168.10.9;192.168.10.10
+
+-- Her cell için iki IP: re0 ve re1 portları.
+
+-- İki yol, aynı kablo:
+    | iDB    istek CELLSRV'ye gider, cevabı o hazırlar
+    | RDMA   ağ kartı uzak belleği doğrudan okur
+
+-- Smart Scan her zaman iDB yolunu kullanır:
+-- filtrelemeyi yapacak olan CELLSRV'dir.
+
+========================================================================
+3 · Storage Server: disk kutusu değil, sunucu   [cel01 · servisler]
+========================================================================
+# İçinde CPU, bellek ve CELLSRV yazılımı vardır. iDB isteklerini CELLSRV karşılar, veriyi hangi katmandan okuyacağına o karar verir.
+# Bu yüzden Smart Scan gibi işler burada yapılabilir. Exadata'da birden fazla storage server vardır ve paralel çalışırlar.
+
+-- Storage server'ın üç servisi
+CellCLI&gt; LIST CELL ATTRIBUTES name, cellsrvStatus, msStatus, rsStatus
+    | cel01   running   running   running
+
+    | CELLSRV   I/O, Smart Scan, IORM
+    | MS        yönetim, metrikler, alert'ler
+    | RS        diğer ikisini izler, düşerse kaldırır
+
+-- Donanım modeli
+CellCLI&gt; LIST CELL ATTRIBUTES makeModel
+
+-- PMEM olup olmadığı modele bağlıdır.
+
+========================================================================
+4 · Hot, Warm, Cold: veri nereye konur?   [DB server · segment bazında]
+========================================================================
+# Yerleşimi Exadata otomatik yapar: çok okunan block PMEM ve Flash'a kopyalanır, kullanılmayan block cache'ten düşer.
+# PMEM ve Flash burada cache'tir, kopya tutar. Aynı block (B1) üç katmanda birden bulunabilir.
+
+-- Flash'tan en çok yararlanan segment'ler
+SQL&gt; SELECT * FROM (
+     SELECT owner, object_name, SUM(value) reads
+     FROM v$segment_statistics
+     WHERE statistic_name='optimized physical reads'
+     GROUP BY owner, object_name
+     ORDER BY reads DESC) WHERE ROWNUM &lt;= 10;
+
+-- Hangi veri hangi katmanda? (B = block)
+    | PMEM    B1 B2             çok sık okunan
+    | FLASH   B1 B2 B3 B4 B5    sık okunan
+    | DISK    B1 ... B12        hepsi
+
+-- Tablo taşımak ya da ayar yapmak gerekmez.
+
+========================================================================
+5 · PMEM: en sıcak veri   [cel01 · PMEM cache]
+========================================================================
+# Persistent Memory, sunucunun bellek yuvalarına takılır. DRAM'e yakın hızdadır, elektrik kesilse de veriyi korur.
+# X8M ve X9M storage server'larda bulunur. Flash'ın önünde bir cache katmanı daha oluşturur: PMEM cache.
+
+CellCLI&gt; LIST PMEMCACHE DETAIL
+    | name:            cel01_PMEMCACHE
+    | size:            ...
+    | status:          normal
+
+-- 23.1'den itibaren adı XRMEM cache;
+-- PMEMCACHE komutu da çalışmaya devam eder.
+
+-- Kapasite sırası (tek storage server):
+    | PMEM   en küçük     en hızlı
+    | Flash  orta
+    | Disk   en büyük     en yavaş
+
+-- 23.1'den itibaren yalnızca write-through çalışır:
+-- yazılan veri PMEM'de tek kopya olarak kalmaz.
+
+========================================================================
+6 · RDMA: CELLSRV'ye uğramadan okuma   [DB server · RDMA okumaları]
+========================================================================
+# Compute server, PMEM'deki block'u ağ kartı üzerinden doğrudan kendi buffer cache'ine okur. CELLSRV ve cell CPU'su araya girmez.
+# Kazancın büyük kısmı buradan gelir: istek kuyruğu, interrupt ve context switch yoktur. B1 mikrosaniyeler içinde gelir.
+
+SQL&gt; SELECT name, value FROM v$sysstat
+     WHERE name IN ('cell RDMA reads',
+                    'cell RDMA reads eligible');
+
+    | NAME                          VALUE
+    | cell RDMA reads             1874220
+    | cell RDMA reads eligible    2101450
+
+-- Nasıl çalışır (kavramsal):
+    | 1  hash table'a RDMA ile bak: B1 PMEM'de mi?
+    | 2  varsa block'u RDMA ile oku
+    | 3  yoksa normal iDB isteğine dön
+
+-- reads 0 ise: donanımda PMEM / XRMEM olmayabilir.
+
+========================================================================
+7 · PMEM log: COMMIT neden hızlanır?   [DB server · commit gecikmesi]
+========================================================================
+# COMMIT, redo güvenli yere yazılana kadar bekler. LGWR redo'yu RDMA ile storage server'lardaki PMEM log'a yazar; disk'i beklemez.
+# CELLSRV redo'yu Flash Log'a ve disk'e sonra yazar. PMEM kalıcı olduğu için elektrik kesilse de redo kaybolmaz.
+
+SQL&gt; SELECT event, total_waits,
+       ROUND(time_waited_micro/total_waits) avg_us
+     FROM v$system_event
+     WHERE event IN ('log file sync',
+                     'log file parallel write');
+
+-- log file parallel write: LGWR'nin yazma süresi
+-- log file sync: kullanıcının COMMIT'te beklediği
+
+CellCLI&gt; LIST PMEMLOG DETAIL
+
+-- PMEM log atlanırsa Smart Flash Log devrededir:
+-- redo'yu flash ve disk'e birlikte yazar, hangisi
+-- önce biterse COMMIT onunla tamamlanır.
+
+========================================================================
+8 · Flash: PMEM'de yoksa sıradaki katman   [cel01 / DB server · Flash Cache]
+========================================================================
+# B4, PMEM'de değil ama Flash Cache'te. İstek iDB ile CELLSRV'ye gider, CELLSRV block'u flash'tan okuyup gönderir.
+# RDMA kadar hızlı değildir ama disk'ten çok daha hızlıdır. Kapasitesi terabaytlarca olduğu için OLTP okumalarının çoğu burada karşılanabilir.
+
+CellCLI&gt; LIST FLASHCACHE DETAIL
+    | name:            cel01_FLASHCACHE
+    | size:            ...
+    | status:          normal
+
+-- Okuma isteklerinin yüzde kaçı flash'tan geldi?
+SQL&gt; SELECT ROUND(100 *
+       MAX(DECODE(name,'cell flash cache read hits',value))
+       / MAX(DECODE(name,
+         'physical read total IO requests',value)),1) pct
+     FROM v$sysstat WHERE name IN (
+       'cell flash cache read hits',
+       'physical read total IO requests');
+
+-- Cache'in %100 dolu görünmesi normaldir.
+
+========================================================================
+9 · Flash modu 1: write-through   [cel01 · write-through]
+========================================================================
+# Yazma disk'e ulaşınca tamamlanır. Flash'a da kopya konabilir ama asıl veri her an disk'tedir; flash yalnızca okumayı hızlandırır.
+# Flash kaybedilse bile disk günceldir. Bedeli: her yazma disk'e gider, yoğun yazmada disk darboğaz olabilir.
+
+CellCLI&gt; LIST CELL ATTRIBUTES name, flashCacheMode
+    | cel01   WriteThrough
+
+-- Bir yazmanın yolu:
+    | 1  DBWR, B5'i CELLSRV'ye gönderir
+    | 2  CELLSRV disk'e yazar
+    | 3  disk yazınca "tamam" döner
+    | 4  flash'taki kopya da güncel kalır
+
+-- Okuma: B5 flash'taysa yine flash'tan gelir.
+-- Yani mod okumayı değil, yazmayı değiştirir.
+
+-- PMEM / XRMEM cache de 23.1'den itibaren
+-- yalnızca bu mantıkla (write-through) çalışır.
+
+========================================================================
+10 · Flash modu 2: write-back   [cel01 · write-back]
+========================================================================
+# Yazma flash'a ulaşınca tamamlanır, disk beklenmez. Block (B12) disk'e sonra, diğer yazmalarla birleştirilerek aktarılır.
+# Aktarılana kadar block "dirty"dir: en güncel kopya flash'ta, disk'teki eskidir (kırmızı). Flash artık yazmayı da hızlandırır.
+
+CellCLI&gt; LIST CELL ATTRIBUTES name, flashCacheMode
+    | cel01   WriteBack
+
+-- Henüz disk'e aktarılmamış veri (dirty)
+CellCLI&gt; LIST METRICCURRENT WHERE name = 'FC_BY_DIRTY'
+    | FC_BY_DIRTY   FLASHCACHE   ...  MB
+
+-- 0 olmaması normaldir: aktarma arka planda sürer.
+
+-- Flash bozulursa dirty veri ne olur?
+-- ASM aynı verinin kopyasını başka cell'lerde tutar;
+-- eksik kısım o kopyalardan tamamlanır.
+
+========================================================================
+11 · Hangi mod? Karşılaştırma ve geçiş   [cel01 · mod değiştirmek]
+========================================================================
+# High redundancy'li sistemlerde ve Extreme Flash'ta default write-back'tir; yazması yoğun sistemlerin çoğu bundan yararlanır.
+# Mod cell bazında ayarlanır. Geçiş flash cache'i boşaltır: cell'ler tek tek, yoğun olmayan saatte yapılmalıdır.
+
+-- WriteThrough -&gt; WriteBack (11.2.3.3.1 ve üstü)
+-- Önce bütün disk'ler NORMAL olmalı
+CellCLI&gt; DROP FLASHCACHE
+CellCLI&gt; ALTER CELL flashCacheMode=writeback
+CellCLI&gt; CREATE FLASHCACHE ALL
+
+-- WriteBack -&gt; WriteThrough: önce dirty veri disk'e
+CellCLI&gt; ALTER FLASHCACHE ALL FLUSH
+-- Flush bitmeden devam etmeyin. Sonrası CELLSRV'yi
+-- durdurmayı gerektirir: sürümünüzün dokümanını izleyin.
+
+-- Cache boşaldığı için okumalar bir süre yavaşlar.
+
+-- ExaCC / ExaDB'de storage server'ları Oracle yönetir;
+-- modu yalnızca LIST CELL ile görüntüleyin.
+
+========================================================================
+12 · Flash Cache'e ne girer, ne girmez?   [DB server · CELL_FLASH_CACHE]
+========================================================================
+# Kararı Exadata verir: sık okunan block'lar ve scan'ler girer; backup ve bir kez okunacak büyük temp yazmaları genelde atlanır.
+# CELL_FLASH_CACHE ile segment bazında yön verebilirsiniz: KEEP öncelik verir, NONE hiç almaz. Çoğu tablo için DEFAULT yeterlidir.
+
+SQL&gt; ALTER TABLE orders
+     STORAGE (CELL_FLASH_CACHE KEEP);
+
+SQL&gt; SELECT table_name, cell_flash_cache
+     FROM user_tables WHERE table_name = 'ORDERS';
+    | TABLE_NAME   CELL_FLASH_CACHE
+    | ORDERS       KEEP
+
+    | DEFAULT   Exadata karar verir (önerilen)
+    | KEEP      öncelikli; diğerlerinin yerini daraltır
+    | NONE      flash cache'e alınmaz
+
+-- Smart Scan da flash'tan beslenir: CELLSRV veriyi
+-- flash ve disk'ten okur, filtreler, sonucu yollar.
+-- KEEP, "bu tablo hep flash'ta" garantisi değildir.
+
+========================================================================
+13 · Disk: seyrek kullanılan veri   [DB server · nereden okundu?]
+========================================================================
+# B11 hiçbir cache'te yok, disk'ten okunur: kafa hareket eder, milisaniyeler sürer. CELLSRV block'u gönderir.
+# Exadata uygun görürse block'u Flash Cache'e de koyar; sonraki okuma flash'tan gelir.
+
+SQL&gt; SELECT event, total_waits,
+       ROUND(time_waited_micro/total_waits) avg_us
+     FROM v$system_event
+     WHERE event LIKE
+       'cell single block physical read%';
+
+-- Yeni sürümlerde (19.15+) event adı katmanı söyler:
+    | ...: pmem cache / xrmem cache    PMEM / XRMEM
+    | ...: flash cache                 Flash
+    | cell single block physical read  diğer, disk
+
+-- Extreme Flash modellerinde hard disk yoktur;
+-- veri de flash üzerinde durur.
+
+========================================================================
+14 · Disk: kalıcı yer ve kapasite   [DB server · kapasite]
+========================================================================
+# Database dosyaları grid disk'lerin üzerindeki ASM disk group'larında durur. PMEM ve Flash Cache bu kapasiteye eklenmez.
+# ASM her veriyi farklı storage server'larda 2 (NORMAL) ya da 3 (HIGH) kopya tutar; bir sunucu kaybedilse de veri erişilebilir kalır.
+
+SQL&gt; SELECT name, type, total_mb/1024 raw_gb,
+       usable_file_mb/1024 usable_gb
+     FROM v$asm_diskgroup;
+
+    | NAME     TYPE    RAW_GB   USABLE_GB
+    | DATAC1   HIGH     30720        4800
+    | RECOC1   HIGH      7680        1900
+
+-- raw_gb: bütün kopyalar dahil ham alan
+-- usable_gb: güvenle yazılabilecek veri
+
+-- HIGH'da 1 TB veri, 3 TB ham alan kullanır.
+
+========================================================================
+15 · PMEM'den XRMEM'e: X10M ve sonrası   [cel01 · nesillere göre]
+========================================================================
+# X10M ile PMEM'in yerini normal DRAM aldı. RDMA ile doğrudan okuma aynı kaldı; 23.1'den itibaren hepsinin ortak adı XRMEM.
+# Görseldeki "PMEM" kutusunu yeni donanımda "XRMEM" diye okuyun. DRAM kalıcı değildir ama cache yalnızca kopya tuttuğu için veri kaybolmaz.
+
+CellCLI&gt; LIST XRMEMCACHE DETAIL
+
+    | MODEL       HOT KATMAN        RDMA İLE OKUMA
+    | X8          yok               yok
+    | X8M, X9M    PMEM              var
+    | X10M+       XRMEM (DRAM)      var
+
+-- XRMEM'siz modeller de vardır: "M" harfi
+-- olmayan X11 storage server'lar gibi.
+
+-- 23.1.0'da X10M için XRMEM log yoktur;
+-- redo'yu Smart Flash Log hızlandırır.
+
+-- İstatistikler: cell pmem ... / cell xrmem ...
+
+========================================================================
+16 · Hepsi bir arada: bir okumanın yolu   [DB server · özet]
+========================================================================
+# Sıra hep aynı: buffer cache, PMEM / XRMEM (RDMA), Flash, Disk. Üst katmanda bulunan veri için alttakine inilmez.
+# Hangi katmanın ne kadar çalıştığını AWR'da ya da yandaki sorguyla görebilirsiniz.
+
+SQL&gt; SELECT name, value FROM v$sysstat
+     WHERE name IN ('physical read total IO requests',
+       'cell RDMA reads',
+       'cell flash cache read hits')
+        OR name LIKE 'cell %mem cache read hits'
+     ORDER BY name;
+
+-- Okuma sırası
+    | 1  buffer cache     bellekte varsa biter
+    | 2  PMEM / XRMEM     RDMA, CELLSRV yok
+    | 3  Flash Cache      CELLSRV üzerinden
+    | 4  Disk             CELLSRV üzerinden
+
+-- Smart Scan bu sıranın dışındadır: block değil,
+-- filtrelenmiş sonuç döner.</code></pre></div>
+</main>
+<script>
+document.querySelectorAll('.code button').forEach(b=>b.onclick=async()=>{const c=b.nextElementSibling.textContent;let ok=true;
+  try{await navigator.clipboard.writeText(c)}catch(e){ok=false}
+  b.textContent=ok?'Kopyalandı':'Kopyalanamadı';setTimeout(()=>b.textContent='Kopyala',1800)});
+</script>
+</body></html>

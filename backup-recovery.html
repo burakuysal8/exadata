@@ -52,7 +52,7 @@ td code{white-space:nowrap}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;font:700 15px Space Grotesk,Arial,sans-serif;text-align:center}
 .week div{padding:10px 2px;border-radius:6px}
 .week small{display:block;font:400 13px Inter,Arial,sans-serif}
-</style><script src="kilit.js"></script></head><body>
+</style><style>html{visibility:hidden}html::before{content:"Bu sayfa yalnızca yayınlandığı adreste açılır.";visibility:visible;position:fixed;top:40px;left:40px;font:18px sans-serif}</style><script src="kilit.js"></script></head><body>
 <header class="top"><b>Backup</b></header>
 <script src="menu.js"></script>
 <main>
@@ -90,7 +90,7 @@ td code{white-space:nowrap}
 <p style="margin-top:14px">Başlangıç değerleridir ve X8M dönemine kadarki sistemler için verilmiştir. Yedek sırasında database yavaşlıyorsa düşürün. Tape'te channel sayısını, geri dönüşte aynı anda kullanabileceğiniz sürücü sayısına eşitleyin.</p>
 </section>
 <section><h2>Komutlar</h2>
-<p style="margin-top:12px">Düz metin hali: <a href="backup-recovery-commands.txt">backup-recovery-commands.txt</a>. Büyük harfli yer tutucuları ve disk group adlarını kendi sisteminize göre değiştirin.</p>
+<p style="margin-top:12px">Düz metin hali: <a href="dosya-backup-recovery-commands.html">backup-recovery-commands.txt</a>. Büyük harfli yer tutucuları ve disk group adlarını kendi sisteminize göre değiştirin.</p>
 <article id="k1"><h3>1. Temel RMAN ayarları</h3><p class="where">Nerede: RMAN · <span class="w">değişiklik yapar</span></p><p>Control file her yedekte kendiliğinden yedeklenir ve channel sayısı sabitlenir. Database başına bir kez yapılır.</p>
 <div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CONFIGURE CONTROLFILE AUTOBACKUP ON;
 CONFIGURE DEVICE TYPE DISK PARALLELISM 8;</code></pre></div></article>

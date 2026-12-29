@@ -49,7 +49,7 @@ figcaption{margin-top:14px;font-size:15px;color:#4A5568}
 .p{background:#14213D;color:#FFF}.t{background:#E09A00;color:#14213D}.d{background:#1E7461;color:#FFF}
 .lbl{margin:0;font-size:15px;font-weight:600}
 td code{white-space:nowrap}
-</style><script src="kilit.js"></script></head><body>
+</style><style>html{visibility:hidden}html::before{content:"Bu sayfa yalnızca yayınlandığı adreste açılır.";visibility:visible;position:fixed;top:40px;left:40px;font:18px sans-serif}</style><script src="kilit.js"></script></head><body>
 <header class="top"><b>Exadata IORM</b></header>
 <script src="menu.js"></script>
 <main>
@@ -95,7 +95,7 @@ td code{white-space:nowrap}
 </section>
 
 <section><h2>Komutlar</h2>
-<p style="margin-top:12px">Düz metin hali: <a href="iorm-commands.txt">iorm-commands.txt</a>. Satır sonundaki <code>-</code>, CellCLI'da komutun alt satırda sürdüğünü gösterir. Her <code>dbplan</code> komutu öncekinin yerine geçer; tüm database'leri tek komutta yazın.</p>
+<p style="margin-top:12px">Düz metin hali: <a href="dosya-iorm-commands.html">iorm-commands.txt</a>. Satır sonundaki <code>-</code>, CellCLI'da komutun alt satırda sürdüğünü gösterir. Her <code>dbplan</code> komutu öncekinin yerine geçer; tüm database'leri tek komutta yazın.</p>
 <article id="k1"><h3>1. Mevcut planı görmek</h3><p class="where">Nerede: Cell · yalnızca okur</p><p>Objective'i, tanımlı dbplan'ı ve planın aktif olup olmadığını gösterir. Her zaman buradan başlayın.</p>
 <div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>CellCLI&gt; LIST IORMPLAN DETAIL</code></pre></div></article>
 <article id="k2"><h3>2. Çalışma biçimini seçmek</h3><p class="where">Nerede: Cell · <span class="w">değişiklik yapar</span></p><p>IORM'un gecikme ile throughput arasındaki tercihini belirler. İkinci komut aynı ayarı tüm cell'lere uygular.</p>

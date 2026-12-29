@@ -1,0 +1,7 @@
+# Repoda duran ama siteden yayınlanmayan dosyalar; içerikleri kilitli sayfalarda gösterilir (dosya-uret.py)
+exclude:
+  - "*.txt"
+  - "*.sql"
+  - "*.pdf"
+  - "*.md"
+  - "*.py"

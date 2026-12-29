@@ -11,19 +11,19 @@ const PAGES=[
   ['bulk-data-loading.html','Veri Yükleme','Toplu veri yükleme'],
   ['backup-recovery.html','Backup','Backup ve recovery'],
   ['egitim-scriptleri.html','Scriptler','Eğitimde çalıştırılan scriptler'],
-  ['Oracle%20Exadata%20donan%C4%B1m%20ve%20yaz%C4%B1l%C4%B1m%20s%C3%BCr%C3%BCmleri.pdf','Sürümler (PDF)','Donanım ve yazılım sürümleri (PDF)']];
+  ['surumler.html','Sürümler','Donanım ve yazılım sürümleri']];
 const FILES=[
   ['Komutlar (text)',[
-    ['storage-entities-commands.txt','Disk katmanları'],
-    ['storage-tiers-commands.txt','PMEM, Flash, Disk'],
-    ['smart-scan-commands.txt','Smart Scan'],
-    ['iorm-commands.txt','IORM'],
-    ['bulk-data-loading-commands.txt','Veri yükleme'],
-    ['backup-recovery-commands.txt','Backup ve recovery'],
-    ['egitim-scriptleri.txt','Eğitimde çalıştırılan scriptler']]],
+    ['dosya-storage-entities-commands.html','Disk katmanları'],
+    ['dosya-storage-tiers-commands.html','PMEM, Flash, Disk'],
+    ['dosya-smart-scan-commands.html','Smart Scan'],
+    ['dosya-iorm-commands.html','IORM'],
+    ['dosya-bulk-data-loading-commands.html','Veri yükleme'],
+    ['dosya-backup-recovery-commands.html','Backup ve recovery'],
+    ['dosya-egitim-scriptleri.html','Eğitimde çalıştırılan scriptler']]],
   ['Rapor script\'leri (SQL)',[
-    ['smart-scan-report.sql','Smart Scan raporu',1],
-    ['smart-scan-report-awr.sql','Smart Scan raporu (AWR)',1]]]];
+    ['dosya-smart-scan-report.html','Smart Scan raporu'],
+    ['dosya-smart-scan-report-awr.html','Smart Scan raporu (AWR)']]]];
 /* Sayfanın sağ üstündeki linkler: o konunun scriptleri. Scriptler sayfasındaki bölüm id'lerine gider. */
 const S='egitim-scriptleri.html#',T='Bu konunun scriptleri →',K=['#k1','Komutlar ↓'];
 const TOPIC={
@@ -64,7 +64,7 @@ const nav=document.createElement('nav');nav.className='menu';nav.setAttribute('a
 nav.innerHTML=PAGES.map(p=>`<a href="${p[0]}" title="${p[2]}"${cur(p[0])}>${p[1]}</a>`).join('')
   +'<button type="button" aria-expanded="false" aria-controls="menu-panel"><span class="full">Dosyalar ▾</span><span class="mini">Menü ▾</span></button>'
   +'<div class="panel" id="menu-panel" hidden><div class="pages"><h2>Sayfalar</h2>'+PAGES.map(p=>`<a href="${p[0]}"${cur(p[0])}>${p[2]}</a>`).join('')+'</div>'
-  +FILES.map(g=>`<h2>${g[0]}</h2>`+g[1].map(f=>`<a href="${f[0]}"${f[2]?' download':''}>${f[1]}</a>`).join('')).join('')+'</div>';
+  +FILES.map(g=>`<h2>${g[0]}</h2>`+g[1].map(f=>`<a href="${f[0]}"${cur(f[0])}>${f[1]}</a>`).join('')).join('')+'</div>';
 header.appendChild(nav);
 if(TOPIC[here]){
   const t=document.createElement('nav');t.className='topic'+(here.includes('-flow')?'':' notes');t.setAttribute('aria-label','Bu konunun scriptleri');

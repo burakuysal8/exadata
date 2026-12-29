@@ -39,7 +39,7 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:1
 .code button{position:absolute;right:8px;top:8px;height:32px;padding:0 12px;border-radius:6px;border:1px solid #51607A;background:#1C2A45;color:#F7F6F2;font:600 13px Inter,Arial,sans-serif;cursor:pointer}
 .code button:hover{background:#2B3C5E}
 .code button:focus-visible{outline:3px solid #E09A00}
-</style><script src="kilit.js"></script></head><body>
+</style><style>html{visibility:hidden}html::before{content:"Bu sayfa yalnızca yayınlandığı adreste açılır.";visibility:visible;position:fixed;top:40px;left:40px;font:18px sans-serif}</style><script src="kilit.js"></script></head><body>
 <header class="top"><b>Oracle Exadata Eğitimi</b></header>
 <script src="menu.js"></script>
 <address class="contact"><a href="mailto:burakuysal@oratekbilisim.com">burakuysal@oratekbilisim.com</a><a href="tel:+905325254536">0532 525 45 36</a></address>
@@ -69,7 +69,7 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:1
 </table></div>
 
 <h2>Komut dosyaları</h2>
-<p>Akışlardaki CellCLI ve SQL komutlarının düz metin hali, kopyalayıp kullanmak için: <a href="storage-entities-commands.txt">Disk katmanları</a>, <a href="storage-tiers-commands.txt">PMEM, Flash, Disk</a>, <a href="smart-scan-commands.txt">Smart Scan</a>.</p>
+<p>Akışlardaki CellCLI ve SQL komutlarının düz metin hali, kopyalayıp kullanmak için: <a href="dosya-storage-entities-commands.html">Disk katmanları</a>, <a href="dosya-storage-tiers-commands.html">PMEM, Flash, Disk</a>, <a href="dosya-smart-scan-commands.html">Smart Scan</a>.</p>
 <p>Disk ve cell ayarını değiştiren komutları production'da denemeden önce ne yaptıklarını kontrol edin.</p>
 
 <h2>Eğitimde çalıştırılan scriptler</h2>
@@ -79,16 +79,16 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:1
 <p>Hangi SQL'ler Smart Scan'den faydalandı, hangileri index kullandı, hangileri Smart Scan ile hızlanabilir? İki script de aynı 10 bölümü üretir, yalnızca SELECT çalıştırır.</p>
 <div class="wrap"><table>
 <tr><th>Script</th><th>Veri kaynağı</th><th>Lisans</th></tr>
-<tr><td><a href="smart-scan-report.sql" download>smart-scan-report.sql</a></td><td>Shared pool'da duran SQL'ler</td><td>Ek lisans gerekmez</td></tr>
-<tr><td><a href="smart-scan-report-awr.sql" download>smart-scan-report-awr.sql</a></td><td>AWR geçmişi; shared pool'dan çıkmış SQL'leri de görebilir</td><td>Diagnostics Pack, 7. bölüm için ayrıca Tuning Pack</td></tr>
+<tr><td><a href="dosya-smart-scan-report.html">smart-scan-report.sql</a></td><td>Shared pool'da duran SQL'ler</td><td>Ek lisans gerekmez</td></tr>
+<tr><td><a href="dosya-smart-scan-report-awr.html">smart-scan-report-awr.sql</a></td><td>AWR geçmişi; shared pool'dan çıkmış SQL'leri de görebilir</td><td>Diagnostics Pack, 7. bölüm için ayrıca Tuning Pack</td></tr>
 </table></div>
-<p style="margin-top:16px">Script'i DB server'a kopyalayıp SQL*Plus ile çalıştırın. İlk satır Türkçe karakterler içindir:</p>
+<p style="margin-top:16px">Script sayfasındaki Kopyala ile alıp DB server'da aynı adla kaydedin ve SQL*Plus ile çalıştırın. İlk satır Türkçe karakterler içindir:</p>
 <div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>export NLS_LANG=AMERICAN_AMERICA.AL32UTF8
 sqlplus / as sysdba @smart-scan-report.sql</code></pre></div>
 <p>Sonuç, bulunduğunuz klasöre <code>smart_scan_report.html</code> (AWR'lı olanda <code>smart_scan_report_awr.html</code>) adıyla yazılır; tarayıcıda açın. Büyük sistemlerde yoğun saat dışında çalıştırın.</p>
 
 <h2>Donanım ve yazılım sürümleri</h2>
-<p>V1'den X11M'e donanım nesilleri ve 11.2'den 26.2'ye Exadata System Software sürümleri, her sürümde gelen özelliklerle: <a href="Oracle%20Exadata%20donan%C4%B1m%20ve%20yaz%C4%B1l%C4%B1m%20s%C3%BCr%C3%BCmleri.pdf">sunumu aç (PDF, 24 slayt)</a>.</p>
+<p>V1'den X11M'e donanım nesilleri ve 11.2'den 26.2'ye Exadata System Software sürümleri, her sürümde gelen özelliklerle: <a href="surumler.html">sunumu aç (24 slayt)</a>.</p>
 <footer>Tüm dosyalar: <a href="https://github.com/burakuysal8/exadata">github.com/burakuysal8/exadata</a></footer>
 </main>
 <script>
