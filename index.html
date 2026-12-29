@@ -34,7 +34,12 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:1
 .contact a:hover{color:#8A5600;text-decoration:underline}
 .contact a:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
 @media(max-width:1380px){.contact{position:static;display:flex;flex-wrap:wrap;gap:0 24px;max-width:860px;margin:0 auto;padding:14px 20px 0}main{padding-top:20px}}
-</style></head><body>
+.code{position:relative}
+.code pre{padding:48px 16px 14px;font-size:14px;line-height:1.5}
+.code button{position:absolute;right:8px;top:8px;height:32px;padding:0 12px;border-radius:6px;border:1px solid #51607A;background:#1C2A45;color:#F7F6F2;font:600 13px Inter,Arial,sans-serif;cursor:pointer}
+.code button:hover{background:#2B3C5E}
+.code button:focus-visible{outline:3px solid #E09A00}
+</style><script src="kilit.js"></script></head><body>
 <header class="top"><b>Oracle Exadata Eğitimi</b></header>
 <script src="menu.js"></script>
 <address class="contact"><a href="mailto:burakuysal@oratekbilisim.com">burakuysal@oratekbilisim.com</a><a href="tel:+905325254536">0532 525 45 36</a></address>
@@ -78,11 +83,17 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid #D2CEC2;font-size:1
 <tr><td><a href="smart-scan-report-awr.sql" download>smart-scan-report-awr.sql</a></td><td>AWR geçmişi; shared pool'dan çıkmış SQL'leri de görebilir</td><td>Diagnostics Pack, 7. bölüm için ayrıca Tuning Pack</td></tr>
 </table></div>
 <p style="margin-top:16px">Script'i DB server'a kopyalayıp SQL*Plus ile çalıştırın. İlk satır Türkçe karakterler içindir:</p>
-<pre><code>export NLS_LANG=AMERICAN_AMERICA.AL32UTF8
-sqlplus / as sysdba @smart-scan-report.sql</code></pre>
+<div class="code"><button type="button">Kopyala</button><pre tabindex="0"><code>export NLS_LANG=AMERICAN_AMERICA.AL32UTF8
+sqlplus / as sysdba @smart-scan-report.sql</code></pre></div>
 <p>Sonuç, bulunduğunuz klasöre <code>smart_scan_report.html</code> (AWR'lı olanda <code>smart_scan_report_awr.html</code>) adıyla yazılır; tarayıcıda açın. Büyük sistemlerde yoğun saat dışında çalıştırın.</p>
 
 <h2>Donanım ve yazılım sürümleri</h2>
 <p>V1'den X11M'e donanım nesilleri ve 11.2'den 26.2'ye Exadata System Software sürümleri, her sürümde gelen özelliklerle: <a href="Oracle%20Exadata%20donan%C4%B1m%20ve%20yaz%C4%B1l%C4%B1m%20s%C3%BCr%C3%BCmleri.pdf">sunumu aç (PDF, 24 slayt)</a>.</p>
 <footer>Tüm dosyalar: <a href="https://github.com/burakuysal8/exadata">github.com/burakuysal8/exadata</a></footer>
-</main></body></html>
+</main>
+<script>
+document.querySelectorAll('.code button').forEach(b=>b.onclick=async()=>{const c=b.nextElementSibling.textContent;let ok=true;
+  try{await navigator.clipboard.writeText(c)}catch(e){ok=false}
+  b.textContent=ok?'Kopyalandı':'Kopyalanamadı';setTimeout(()=>b.textContent='Kopyala',1800)});
+</script>
+</body></html>

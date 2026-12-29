@@ -49,7 +49,7 @@ figcaption{margin-top:14px;font-size:15px;color:#4A5568}
 .p{background:#14213D;color:#FFF}.t{background:#E09A00;color:#14213D}.d{background:#1E7461;color:#FFF}
 .lbl{margin:0;font-size:15px;font-weight:600}
 td code{white-space:nowrap}
-</style></head><body>
+</style><script src="kilit.js"></script></head><body>
 <header class="top"><b>Toplu veri yükleme</b></header>
 <script src="menu.js"></script>
 <main>
@@ -158,7 +158,7 @@ nohup $ORACLE_HOME/bin/dbfs_client dbfs@STAGING_DB -o allow_other,direct_io /dat
 </main>
 <script>
 document.querySelectorAll('.code button').forEach(b=>b.onclick=async()=>{const c=b.nextElementSibling.textContent;let ok=true;
-  try{await navigator.clipboard.writeText(c)}catch(e){ok=false;const r=document.createRange();r.selectNodeContents(b.nextElementSibling);const s=getSelection();s.removeAllRanges();s.addRange(r)}
-  b.textContent=ok?'Kopyalandı':'Seçildi, Ctrl+C';setTimeout(()=>b.textContent='Kopyala',1800)});
+  try{await navigator.clipboard.writeText(c)}catch(e){ok=false}
+  b.textContent=ok?'Kopyalandı':'Kopyalanamadı';setTimeout(()=>b.textContent='Kopyala',1800)});
 </script>
 </body></html>

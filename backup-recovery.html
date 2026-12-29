@@ -52,7 +52,7 @@ td code{white-space:nowrap}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;font:700 15px Space Grotesk,Arial,sans-serif;text-align:center}
 .week div{padding:10px 2px;border-radius:6px}
 .week small{display:block;font:400 13px Inter,Arial,sans-serif}
-</style></head><body>
+</style><script src="kilit.js"></script></head><body>
 <header class="top"><b>Backup</b></header>
 <script src="menu.js"></script>
 <main>
@@ -165,7 +165,7 @@ ORDER  BY gun DESC;</code></pre></div></article>
 </main>
 <script>
 document.querySelectorAll('.code button').forEach(b=>b.onclick=async()=>{const c=b.nextElementSibling.textContent;let ok=true;
-  try{await navigator.clipboard.writeText(c)}catch(e){ok=false;const r=document.createRange();r.selectNodeContents(b.nextElementSibling);const s=getSelection();s.removeAllRanges();s.addRange(r)}
-  b.textContent=ok?'Kopyalandı':'Seçildi, Ctrl+C';setTimeout(()=>b.textContent='Kopyala',1800)});
+  try{await navigator.clipboard.writeText(c)}catch(e){ok=false}
+  b.textContent=ok?'Kopyalandı':'Kopyalanamadı';setTimeout(()=>b.textContent='Kopyala',1800)});
 </script>
 </body></html>

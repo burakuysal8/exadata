@@ -40,7 +40,7 @@ article{margin-top:32px;scroll-margin-top:76px}
 .code button:hover{background:#2B3C5E}
 .code button:focus-visible{outline:3px solid #E09A00}
 @media(max-width:640px){.toc{columns:1}}
-</style></head><body>
+</style><script src="kilit.js"></script></head><body>
 <header class="top"><b>Eğitimde çalıştırılan scriptler</b></header>
 <script src="menu.js"></script>
 <main>
@@ -373,7 +373,7 @@ $C "list metriccurrent where name like 'FC_BY_(USED|ALLOCATED|DIRTY)'"</code></p
 </main>
 <script>
 document.querySelectorAll('.code button').forEach(b=>b.onclick=async()=>{const c=b.nextElementSibling.textContent;let ok=true;
-  try{await navigator.clipboard.writeText(c)}catch(e){ok=false;const r=document.createRange();r.selectNodeContents(b.nextElementSibling);const s=getSelection();s.removeAllRanges();s.addRange(r)}
-  b.textContent=ok?'Kopyalandı':'Seçildi, Ctrl+C';setTimeout(()=>b.textContent='Kopyala',1800)});
+  try{await navigator.clipboard.writeText(c)}catch(e){ok=false}
+  b.textContent=ok?'Kopyalandı':'Kopyalanamadı';setTimeout(()=>b.textContent='Kopyala',1800)});
 </script>
 </body></html>

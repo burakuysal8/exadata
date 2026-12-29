@@ -10,7 +10,7 @@ header.top{position:sticky;top:0;z-index:5;height:56px;display:flex;align-items:
 header.top b{font:700 17px Space Grotesk,Arial,sans-serif;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header.top span{font-size:13px;color:#C9D3E3;white-space:nowrap}
 #disk{display:grid;place-items:center;min-height:calc(100vh - 56px)}
-.stage{position:relative;width:min(100vw,calc((100vh - 56px) * 1860 / 1260));background:#F7F6F2;cursor:pointer;user-select:text}
+.stage{position:relative;width:min(100vw,calc((100vh - 56px) * 1860 / 1260));background:#F7F6F2;cursor:pointer;user-select:none}
 .stage svg{display:block;width:100%;height:auto}
 .nav{position:absolute;right:3.6%;bottom:3.2%;display:flex;align-items:center;gap:8px;padding:8px;border-radius:999px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25)}
 .nav button{width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:#F7F6F2;font:700 22px/1 Space Grotesk,Arial,sans-serif;cursor:pointer;display:grid;place-items:center}
@@ -19,9 +19,10 @@ header.top span{font-size:13px;color:#C9D3E3;white-space:nowrap}
 .nav button:focus-visible{outline:3px solid #E09A00;outline-offset:2px}
 .nav .count{min-width:36px;color:#F7F6F2;font:600 13px Inter,Arial,sans-serif;text-align:center}
 @media(max-width:640px){header.top span{display:none}}
-</style></head><body>
+</style><script src="kilit.js"></script></head><body>
 <header class="top"><b>Exadata Storage: physical disk → ASM disk</b><span>Tıkla veya → : sonraki adım · Shift+tık veya ← : önceki</span></header>
 <script src="menu.js"></script>
+<script src="term-kopyala.js"></script>
 <section id="disk"><div class="stage" id="disk-stage" title="Tıkla: sonraki adım · Shift+tık: önceki"><div id="disk-art"></div>
 <div class="nav" id="disk-nav"><button id="disk-prev" aria-label="Önceki adım">‹</button><div class="count" id="disk-count">0/9</div><button id="disk-next" aria-label="Sonraki adım">›</button></div></div>
 </section>
@@ -168,12 +169,11 @@ function svg(i){const st=ST[i];
   s+=t(196,1140,st.t,{z:30,c:'#FFFFFF',a:'start'})+t(196,1182,st.l[0],{f:FB,z:19,w:400,c:'#C9D3E3',a:'start'})+t(196,1214,st.l[1],{f:FB,z:19,w:400,c:'#C9D3E3',a:'start'});
   return s+'</svg>'}
 const stage=document.getElementById('disk-stage'),art=document.getElementById('disk-art'),count=document.getElementById('disk-count'),prev=document.getElementById('disk-prev'),next=document.getElementById('disk-next');
-let cur=0;const N=ST.length;
-function show(i){cur=Math.max(0,Math.min(N-1,i));art.innerHTML=svg(cur);count.textContent=cur+'/'+(N-1);prev.disabled=cur===0;next.disabled=cur===N-1;
+let cur=0;const N=ST.length,kopya=termKopyala(stage,()=>ST[cur].term);
+function show(i){cur=Math.max(0,Math.min(N-1,i));art.innerHTML=svg(cur);kopya();count.textContent=cur+'/'+(N-1);prev.disabled=cur===0;next.disabled=cur===N-1;
   if(location.hash!=='#disk-'+cur)history.replaceState(null,'','#disk-'+cur)}
 prev.onclick=e=>{e.stopPropagation();show(cur-1)};next.onclick=e=>{e.stopPropagation();show(cur+1)};document.getElementById('disk-nav').onclick=e=>e.stopPropagation();
-/* clicks on the terminal panel select text instead of advancing */
-stage.onclick=e=>{if(window.getSelection().toString())return;show(e.shiftKey?cur-1:cur+1)};
+stage.onclick=e=>{show(e.shiftKey?cur-1:cur+1)};
 document.addEventListener('keydown',e=>{
   if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();show(cur+1)}
   else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();show(cur-1)}

@@ -11,6 +11,8 @@ Oracle Exadata Eğitimi için dökümanlar
 - `backup-recovery.html`: backup ve recovery notları: yedek hedefleri, düzen, RMAN komutları. Düz metin: `backup-recovery-commands.txt`.
 - `egitim-scriptleri.html`: eğitimde çalıştırılan scriptler, her birinin amacı ve nerede çalıştırılacağı ile. Düz metin: `egitim-scriptleri.txt`.
 - `menu.js`: tüm akışların sağ üstündeki ortak menü. Yeni sayfa veya dosya buradaki listeye eklenir.
+- `kilit.js`: seçme, kopyalama, sağ tık, kaydetme ve yazdırma kilidi. Yeni sayfanın `<head>` bölümüne eklenir; kopyalama yalnızca Kopyala düğmeleriyle yapılır.
+- `term-kopyala.js`: akışlardaki terminal panelinin Kopyala düğmesi; o adımın komutlarını yorumlarıyla kopyalar.
 - `network-architecture-flow.html`: Exadata network mimarisinin tıkladıkça ilerleyen akışı: client (BONDETH0, NET3/NET4), management (NET0, ILOM, Ethernet switch, PDU) ve RDMA Network Fabric (RE0/RE1, RoCE). Adım linkleri `#net-0` … `#net-8`.
 - `storage-entities-flow.html`: Bir physical disk'in ASM disk'e dönüşmesi (PHYSICALDISK → LUN → CELLDISK → GRIDDISK → ASM disk), her adımda CellCLI / SQL komutları ve örnek çıktılarla; hot/cold grid disk, failure group'lar ve disk değişimi dahil. Adım linkleri `#disk-0` … `#disk-9`.
 - `storage-entities-commands.txt`: disk katmanları akışındaki komutlar, düz metin. Canlı: https://burakuysal8.github.io/exadata/storage-entities-commands.txt
