@@ -1,5 +1,7 @@
 /* Ortak üst menü: her sayfada <header class="top"> hemen ardından yüklenir. Yeni sayfa eklemek için aşağıdaki listelere satır ekleyin. */
 (function(){
+/* Üst menünün altındaki bilgi şeridi; başka bir kuruma verirken burayı değiştirin. */
+const EGITIM={ad:'Oracle Exadata Eğitimi',kurum:'Ereğli Demir Çelik',tarih:'21–25 Aralık 2026',uyari:'Bu eğitime özeldir, paylaşılmaz.'};
 const PAGES=[
   ['index.html','Rehber','Rehber: nereden başlamalı?'],
   ['software-architecture-flow.html','Software','Software Architecture'],
@@ -39,6 +41,10 @@ const here=location.pathname.split('/').pop()||'index.html';
 const css=document.createElement('style');
 css.textContent=`
 header.top>span{display:none}
+.egitim{display:flex;flex-wrap:wrap;gap:2px 20px;margin:0;padding:7px max(2vw,10px);background:#FFFDF7;border-bottom:1px solid #D9D3C3;color:#14213D;font:14px/1.5 Inter,Arial,sans-serif}
+.egitim strong{color:#A32018;font-weight:600}
+.stage{width:min(100vw,calc((100vh - 56px - var(--serit,36px)) * 1860 / 1260))}
+section:has(>.stage){min-height:calc(100vh - 56px - var(--serit,36px))!important}
 .menu{display:flex;align-items:center;gap:2px;flex:none;font:600 14px/1 Inter,Arial,sans-serif}
 .menu a,.menu button{color:#C9D3E3;text-decoration:none;white-space:nowrap}
 .menu>a,.menu>button{display:flex;align-items:center;height:36px;padding:0 8px;border-radius:8px}
@@ -51,7 +57,7 @@ header.top>span{display:none}
 .menu .panel h2{margin:10px 10px 4px;font:700 12px/1.3 Inter,Arial,sans-serif;color:#E09A00}
 .menu .panel a{display:block;padding:11px 10px;border-radius:8px;white-space:normal}
 .menu .pages,.menu .mini{display:none}
-.topic{position:absolute;right:max(2vw,10px);top:63px;z-index:4;display:flex;flex-direction:column;align-items:flex-end;gap:6px;font:600 13px/1 Inter,Arial,sans-serif}
+.topic{position:absolute;right:max(2vw,10px);top:calc(63px + var(--serit,36px));z-index:4;display:flex;flex-direction:column;align-items:flex-end;gap:6px;font:600 13px/1 Inter,Arial,sans-serif}
 .topic a{display:flex;align-items:center;height:32px;padding:0 12px;border-radius:16px;background:#FFFDF7;border:1px solid #B9770E;color:#7A4A00;text-decoration:none;white-space:nowrap}
 .topic a:hover{background:#E09A00;color:#14213D}
 .topic a:focus-visible{outline:3px solid #14213D;outline-offset:1px}
@@ -66,11 +72,15 @@ nav.innerHTML=PAGES.map(p=>`<a href="${p[0]}" title="${p[2]}"${cur(p[0])}>${p[1]
   +'<div class="panel" id="menu-panel" hidden><div class="pages"><h2>Sayfalar</h2>'+PAGES.map(p=>`<a href="${p[0]}"${cur(p[0])}>${p[2]}</a>`).join('')+'</div>'
   +FILES.map(g=>`<h2>${g[0]}</h2>`+g[1].map(f=>`<a href="${f[0]}"${cur(f[0])}>${f[1]}</a>`).join('')).join('')+'</div>';
 header.appendChild(nav);
+const serit=document.createElement('p');serit.className='egitim';
+serit.innerHTML=`<b>${EGITIM.kurum}</b><span>${EGITIM.ad}</span><span>${EGITIM.tarih}</span><strong>${EGITIM.uyari}</strong>`;
 if(TOPIC[here]){
   const t=document.createElement('nav');t.className='topic'+(here.includes('-flow')?'':' notes');t.setAttribute('aria-label','Bu konunun scriptleri');
   t.innerHTML=TOPIC[here].map(l=>`<a href="${l[0]}">${l[1]}</a>`).join('');
   t.addEventListener('keydown',e=>e.stopPropagation());
   header.after(t)}
+header.after(serit);
+const olc=()=>document.documentElement.style.setProperty('--serit',serit.offsetHeight+'px');olc();new ResizeObserver(olc).observe(serit);
 const btn=nav.querySelector('button'),panel=nav.querySelector('.panel');
 const open=v=>{panel.hidden=!v;btn.setAttribute('aria-expanded',v)};
 btn.onclick=()=>open(panel.hidden);
